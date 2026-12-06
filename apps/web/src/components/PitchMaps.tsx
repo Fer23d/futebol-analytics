@@ -1,11 +1,11 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { DataSource, MatchEvent, Player, TimeRange } from '../domain/types';
-import { HEAT_COLS, HEAT_ROWS, eventsFor, formatClock, heatGrid } from '../data/metrics';
+import { CORRIDORS, THIRDS, ZONE_COLS, ZONE_ROWS, eventsFor, formatClock, heatDensity, zoneSummary, type HeatDensity } from '../data/metrics';
 import { PITCH_L } from '../data/simulator';
 import { useApp } from '../state';
 import { seqColor, useViz } from '../theme/theme';
 import { Field } from './Field';
-import { Legend } from './ui';
+import { Legend, Segmented } from './ui';
 
 interface Tip {
   x: number;
@@ -27,54 +27,177 @@ function useTip() {
   return { show, hide: () => setTip(null), el };
 }
 
+function hexToRgb(h: string): [number, number, number] {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** Interpola a rampa sequencial (0 → 1) de forma contínua. */
+function rampRgb(ramp: [number, number, number][], v: number): [number, number, number] {
+  const f = Math.min(1, Math.max(0, v)) * (ramp.length - 1);
+  const i = Math.min(ramp.length - 2, Math.floor(f));
+  const t = f - i;
+  const a = ramp[i];
+  const b = ramp[i + 1];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+/** Desenha a densidade num canvas pequeno; o SVG amplia com suavização (bilinear). */
+function densityImage(d: HeatDensity, seq: string[]): string {
+  if (typeof document === 'undefined' || d.max <= 0) return '';
+  const canvas = document.createElement('canvas');
+  canvas.width = d.cols;
+  canvas.height = d.rows;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  const ramp = seq.map(hexToRgb);
+  const img = ctx.createImageData(d.cols, d.rows);
+  for (let i = 0; i < d.values.length; i++) {
+    const v = d.values[i] / d.max;
+    // pouco tempo = transparente (as linhas do campo continuam visíveis)
+    const alpha = v < 0.03 ? 0 : Math.min(1, ((v - 0.03) / 0.3) ** 0.7) * 0.92;
+    const [r, g, b] = rampRgb(ramp, 0.12 + v * 0.88);
+    img.data[i * 4] = r;
+    img.data[i * 4 + 1] = g;
+    img.data[i * 4 + 2] = b;
+    img.data[i * 4 + 3] = Math.round(alpha * 255);
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL();
+}
+
+const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: v < 0.1 ? 1 : 0 })}%`;
+
+type HeatMode = 'smooth' | 'zones';
+
 export function Heatmap({ player, source, range }: { player: Player; source: DataSource; range: TimeRange }) {
   const { match } = useApp();
   const theme = useViz();
-  const grid = heatGrid(match, player.id, source, range);
-  const max = Math.max(...grid);
-  const z = match.length / PITCH_L;
-  const cw = match.length / HEAT_COLS;
-  const ch = match.width / HEAT_ROWS;
+  const [mode, setMode] = useState<HeatMode>('smooth');
+  const svgRef = useRef<SVGSVGElement>(null);
   const { show, hide, el } = useTip();
+  const L = match.length;
+  const W = match.width;
+  const z = L / PITCH_L;
   const minutes = (range.to - range.from) / 60;
+
+  const density = useMemo(() => heatDensity(match, player.id, source, range), [match, player.id, source, range]);
+  const summary = useMemo(() => zoneSummary(match, player.id, source, range), [match, player.id, source, range]);
+  const image = useMemo(() => (mode === 'smooth' ? densityImage(density, theme.seq) : ''), [mode, density, theme.seq]);
+  const zoneMax = Math.max(...summary.zones, 1e-9);
+  const zw = L / ZONE_COLS;
+  const zh = W / ZONE_ROWS;
+
+  const zoneName = (zi: number) => {
+    const c = zi % ZONE_COLS;
+    const r = Math.floor(zi / ZONE_COLS);
+    return `${THIRDS[Math.floor((c * 3) / ZONE_COLS)]} · ${CORRIDORS[r].toLowerCase()}`;
+  };
+
+  const onMove = (e: MouseEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    if (p.x < 0 || p.y < 0 || p.x >= L || p.y >= W) return hide();
+    const zi = Math.floor(p.y / zh) * ZONE_COLS + Math.floor(p.x / zw);
+    const v = summary.zones[zi];
+    show(
+      e,
+      <>
+        <b>Zona: {zoneName(zi)}</b>
+        <br />
+        {pct(v)} do tempo · ≈ {(v * minutes).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} min
+      </>,
+    );
+  };
+
   return (
     <div className="map-wrap">
-      <Field modality={match.modality} onMouseLeave={hide}>
-        {grid.map((v, i) => {
-          if (v === 0) return null;
-          const c = i % HEAT_COLS;
-          const r = Math.floor(i / HEAT_COLS);
-          return (
-            <rect
-              key={i}
-              x={c * cw + 0.1 * z}
-              y={r * ch + 0.1 * z}
-              width={cw - 0.2 * z}
-              height={ch - 0.2 * z}
-              rx={0.4 * z}
-              fill={seqColor(theme, Math.sqrt(v / max))}
-              opacity={0.92}
-              onMouseMove={(e) =>
-                show(
-                  e,
-                  <>
-                    <b>{(v * 100).toFixed(1)}% do tempo</b>
-                    <br />≈ {(v * minutes).toFixed(1)} min nesta zona
-                  </>,
-                )
-              }
-            />
-          );
-        })}
-        <text x={match.length / 2} y={match.width + 1.6 * z} className="pitch-note" textAnchor="middle" style={{ fontSize: 1.6 * z }}>
-          {player.team === 'home' ? 'ataca →' : '← ataca'}
-        </text>
+      <div className="toggles heat-head">
+        <Segmented<HeatMode>
+          label="Tipo de mapa de calor"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'smooth', label: 'Contínuo', title: 'Densidade suavizada do tempo em cada ponto' },
+            { value: 'zones', label: 'Zonas', title: '18 zonas táticas com a % do tempo em cada uma' },
+          ]}
+        />
+        <span className="muted small">sempre atacando para a direita →</span>
+      </div>
+      <Field ref={svgRef} modality={match.modality} onMouseMove={onMove} onMouseLeave={hide}>
+        {mode === 'smooth' && image && (
+          <image href={image} x={0} y={0} width={L} height={W} preserveAspectRatio="none" style={{ pointerEvents: 'none' }} />
+        )}
+        {mode === 'zones' &&
+          summary.zones.map((v, i) => {
+            const c = i % ZONE_COLS;
+            const r = Math.floor(i / ZONE_COLS);
+            const x = c * zw;
+            const y = r * zh;
+            return (
+              <g key={i} style={{ pointerEvents: 'none' }}>
+                <rect
+                  x={x}
+                  y={y}
+                  width={zw}
+                  height={zh}
+                  fill={v >= 0.002 ? seqColor(theme, 0.1 + (v / zoneMax) * 0.9) : 'transparent'}
+                  fillOpacity={0.3 + 0.62 * Math.sqrt(v / zoneMax)}
+                  stroke="var(--pitch-bg)"
+                  strokeWidth={0.5 * z}
+                />
+                {v >= 0.005 && (
+                  <text x={x + zw / 2} y={y + zh / 2 + 1.1 * z} textAnchor="middle" className="zone-label" style={{ fontSize: 3.1 * z, strokeWidth: 0.6 * z }}>
+                    {pct(v)}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        {/* posição média */}
+        <g transform={`translate(${summary.avgX} ${summary.avgY}) scale(${z})`} style={{ pointerEvents: 'none' }}>
+          <circle r={1.9} fill="none" stroke="var(--pitch-bg)" strokeWidth={0.9} />
+          <circle r={1.9} fill="none" stroke="var(--text)" strokeWidth={0.45} />
+          <circle r={0.45} fill="var(--text)" />
+        </g>
       </Field>
       {el}
-      <div className="scale">
-        <span>menos tempo</span>
-        <div className="scale-bar" style={{ background: `linear-gradient(90deg, ${theme.seq.join(',')})` }} />
-        <span>mais tempo</span>
+      <div className="heat-foot">
+        <div className="scale">
+          <span>menos tempo</span>
+          <div className="scale-bar" style={{ background: `linear-gradient(90deg, ${theme.seq.join(',')})` }} />
+          <span>mais tempo</span>
+        </div>
+        <span className="heat-legend">
+          <svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden>
+            <circle r={5} fill="none" stroke="var(--text)" strokeWidth={1.4} />
+            <circle r={1.3} fill="var(--text)" />
+          </svg>
+          posição média
+        </span>
+      </div>
+      <div className="heat-split">
+        {(
+          [
+            ['Terços do campo', THIRDS, summary.thirds],
+            ['Corredores', CORRIDORS, summary.corridors],
+          ] as const
+        ).map(([title, labels, vals]) => (
+          <div key={title}>
+            <div className="split-title">{title}</div>
+            {labels.map((l, i) => (
+              <div key={l} className="split-row">
+                <span>{l}</span>
+                <div className="split-bar">
+                  <i style={{ width: `${vals[i] * 100}%`, background: theme.series[0] }} />
+                </div>
+                <b>{pct(vals[i])}</b>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

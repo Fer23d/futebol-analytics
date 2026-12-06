@@ -1187,3 +1187,74 @@ select:focus {
   min-height: 320px;
   gap: 8px;
 }
+
+/* ---------------------------------------------------------- mapa de calor */
+.heat-head {
+  justify-content: space-between;
+  align-items: center;
+}
+.zone-label {
+  fill: var(--text);
+  stroke: var(--pitch-bg);
+  paint-order: stroke;
+  font-weight: 700;
+  pointer-events: none;
+}
+.heat-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 11px;
+}
+.heat-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 4px;
+}
+.split-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+  margin-bottom: 4px;
+}
+.split-row {
+  display: grid;
+  grid-template-columns: 72px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 2px 0;
+}
+.split-row b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.split-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--grid);
+  overflow: hidden;
+}
+.split-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+}
+@media (max-width: 560px) {
+  .heat-split {
+    grid-template-columns: 1fr;
+  }
+}
+.heat-foot .scale {
+  flex: 1 1 220px;
+}

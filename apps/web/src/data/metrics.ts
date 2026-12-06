@@ -191,20 +191,123 @@ export function minuteSeries(
   return out;
 }
 
-export const HEAT_COLS = 21;
-export const HEAT_ROWS = 14;
-
-/** Mapa de calor: fração do tempo em cada célula da grade. */
-export function heatGrid(match: Match, playerId: string, source: DataSource, range: TimeRange): number[] {
+/**
+ * Posições do atleta no intervalo, sempre na perspectiva de quem ataca para a direita
+ * (o visitante é girado 180°), para comparar atletas dos dois times no mesmo desenho.
+ */
+function attackingSamples(match: Match, playerId: string, source: DataSource, range: TimeRange) {
   const s = getSeries(match, playerId, source);
-  const g = new Array(HEAT_COLS * HEAT_ROWS).fill(0);
-  const n = Math.max(1, range.to - range.from);
-  for (let t = range.from; t < range.to; t++) {
-    const c = Math.min(HEAT_COLS - 1, Math.max(0, Math.floor((s.x[t] / match.length) * HEAT_COLS)));
-    const r = Math.min(HEAT_ROWS - 1, Math.max(0, Math.floor((s.y[t] / match.width) * HEAT_ROWS)));
-    g[r * HEAT_COLS + c]++;
+  const away = match.players.find((p) => p.id === playerId)?.team === 'away';
+  const n = Math.max(0, range.to - range.from);
+  const xs = new Float64Array(n);
+  const ys = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = range.from + i;
+    xs[i] = away ? match.length - s.x[t] : s.x[t];
+    ys[i] = away ? match.width - s.y[t] : s.y[t];
   }
-  return g.map((v) => v / n);
+  return { xs, ys, n };
+}
+
+export interface HeatDensity {
+  cols: number;
+  rows: number;
+  /** fração do tempo por célula, já suavizada (soma ≈ 1) */
+  values: Float64Array;
+  max: number;
+}
+
+/** colunas da grade fina; as linhas seguem a proporção do campo/quadra */
+export const DENSITY_COLS = 84;
+
+/**
+ * Mapa de calor contínuo: histograma fino + suavização gaussiana (separável).
+ * O raio da suavização é proporcional ao tamanho do campo (~3,5% do comprimento),
+ * então o desenho tem o mesmo "grão" no campo, no society e no futsal.
+ */
+export function heatDensity(match: Match, playerId: string, source: DataSource, range: TimeRange): HeatDensity {
+  const cols = DENSITY_COLS;
+  const rows = Math.max(8, Math.round((cols * match.width) / match.length));
+  const { xs, ys, n } = attackingSamples(match, playerId, source, range);
+  const raw = new Float64Array(cols * rows);
+  for (let i = 0; i < n; i++) {
+    const c = Math.min(cols - 1, Math.max(0, Math.floor((xs[i] / match.length) * cols)));
+    const r = Math.min(rows - 1, Math.max(0, Math.floor((ys[i] / match.width) * rows)));
+    raw[r * cols + c]++;
+  }
+  const sigma = cols * 0.035;
+  const rad = Math.ceil(sigma * 3);
+  const kernel = Array.from({ length: 2 * rad + 1 }, (_, i) => Math.exp(-((i - rad) ** 2) / (2 * sigma * sigma)));
+  const blur = (src: Float64Array, horizontal: boolean) => {
+    const out = new Float64Array(src.length);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        let acc = 0;
+        let wsum = 0;
+        for (let k = -rad; k <= rad; k++) {
+          const cc = horizontal ? c + k : c;
+          const rr = horizontal ? r : r + k;
+          if (cc < 0 || cc >= cols || rr < 0 || rr >= rows) continue;
+          const w = kernel[k + rad];
+          acc += src[rr * cols + cc] * w;
+          wsum += w;
+        }
+        // normaliza pelo peso dentro do campo: a borda não "perde" tempo
+        out[r * cols + c] = acc / wsum;
+      }
+    }
+    return out;
+  };
+  const values = blur(blur(raw, true), false);
+  const total = values.reduce((a, b) => a + b, 0) || 1;
+  let max = 0;
+  for (let i = 0; i < values.length; i++) {
+    values[i] /= total;
+    if (values[i] > max) max = values[i];
+  }
+  return { cols, rows, values, max };
+}
+
+/** Zonas táticas: 6 faixas ao longo do campo × 3 corredores (esquerda, centro, direita de quem ataca). */
+export const ZONE_COLS = 6;
+export const ZONE_ROWS = 3;
+export const CORRIDORS = ['Esquerda', 'Centro', 'Direita'] as const;
+export const THIRDS = ['Defensivo', 'Meio', 'Ofensivo'] as const;
+
+export interface ZoneSummary {
+  /** fração do tempo por zona, linha a linha (ZONE_ROWS × ZONE_COLS) */
+  zones: number[];
+  thirds: [number, number, number];
+  corridors: [number, number, number];
+  /** posição média (perspectiva de ataque para a direita) */
+  avgX: number;
+  avgY: number;
+}
+
+export function zoneSummary(match: Match, playerId: string, source: DataSource, range: TimeRange): ZoneSummary {
+  const { xs, ys, n } = attackingSamples(match, playerId, source, range);
+  const zones = new Array(ZONE_COLS * ZONE_ROWS).fill(0);
+  const thirds: [number, number, number] = [0, 0, 0];
+  const corridors: [number, number, number] = [0, 0, 0];
+  let sx = 0;
+  let sy = 0;
+  for (let i = 0; i < n; i++) {
+    const fx = Math.min(0.999999, Math.max(0, xs[i] / match.length));
+    const fy = Math.min(0.999999, Math.max(0, ys[i] / match.width));
+    zones[Math.floor(fy * ZONE_ROWS) * ZONE_COLS + Math.floor(fx * ZONE_COLS)]++;
+    thirds[Math.floor(fx * 3)]++;
+    corridors[Math.floor(fy * 3)]++;
+    sx += xs[i];
+    sy += ys[i];
+  }
+  const d = Math.max(1, n);
+  return {
+    zones: zones.map((v) => v / d),
+    thirds: thirds.map((v) => v / d) as [number, number, number],
+    corridors: corridors.map((v) => v / d) as [number, number, number],
+    avgX: sx / d,
+    avgY: sy / d,
+  };
 }
 
 /** Posição média (para o "mapa de posicionamento" da equipe). */

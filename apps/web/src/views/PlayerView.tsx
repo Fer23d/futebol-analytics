@@ -57,7 +57,7 @@ export function PlayerView() {
       </div>
 
       <div className="grid two">
-        <Card title="Mapa de calor" subtitle="Onde o atleta passou o tempo — passe o mouse para ver a %">
+        <Card title="Mapa de calor" subtitle="Onde o atleta passou o tempo — passe o mouse sobre o campo para ver a % de cada zona">
           <Heatmap player={player} source={source} range={range} />
         </Card>
         <Card title="Mapa de ações" subtitle="Passes, finalizações e ações defensivas (vêm do vídeo)">
