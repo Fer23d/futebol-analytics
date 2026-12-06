@@ -2,6 +2,8 @@
 
 Plataforma de estatísticas de futebol que combina **rastreamento por vídeo** (visão computacional) com **sensores nos atletas** (GPS, IMU e frequência cardíaca) para gerar relatórios físicos, fisiológicos, técnicos e táticos por jogador.
 
+**🔗 Demo ao vivo: https://fer23d.github.io/futebol-analytics/**
+
 > Por enquanto o dashboard roda com uma **partida simulada**, fisicamente plausível e com os defeitos reais de cada fonte. Assim dá para desenhar o produto antes de ter dados de verdade.
 
 ## Rodando
