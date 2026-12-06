@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tracking de uma fonte (vídeo ou sensor)",
+  "description": "Contrato entre services/* e apps/web. Coordenadas em metros: x ∈ [0,105], y ∈ [0,68], origem no canto superior esquerdo; t em segundos desde o apito inicial.",
+  "type": "object",
+  "required": ["source", "sample_hz"],
+  "properties": {
+    "source": { "enum": ["video", "sensor"] },
+    "sample_hz": { "type": "number" },
+    "player_id": { "type": "string", "description": "Só no sensor: o colete já identifica o atleta (ex.: home-10)." },
+    "samples": { "$ref": "#/$defs/samples" },
+    "tracks": {
+      "description": "Só no vídeo: um item por pessoa rastreada, ainda sem identidade.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["track_id", "samples"],
+        "properties": {
+          "track_id": { "type": "integer" },
+          "team_cluster": { "type": "integer", "enum": [0, 1] },
+          "player_id": { "type": "string", "description": "Preenchido depois da identificação." },
+          "samples": { "$ref": "#/$defs/samples" }
+        }
+      }
+    },
+    "ball": { "$ref": "#/$defs/samples" }
+  },
+  "$defs": {
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["t", "x", "y"],
+        "properties": {
+          "t": { "type": "integer", "minimum": 0 },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "speed": { "type": "number", "description": "m/s" },
+          "accel": { "type": "number", "description": "m/s²" },
+          "hr": { "type": "number", "description": "bpm" }
+        }
+      }
+    }
+  }
+}

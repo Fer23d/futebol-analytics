@@ -1,0 +1,5 @@
+{
+  "_comment": "Pixels de pontos conhecidos do campo no vídeo -> metros. Marque pelo menos 4 (cantos, encontros da grande área, meio-campo).",
+  "image_points": [[112, 645], [1808, 650], [1530, 245], [390, 240]],
+  "pitch_points": [[0, 68], [105, 68], [105, 0], [0, 0]]
+}

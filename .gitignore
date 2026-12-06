@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.vite/
+*.log
+.env
+.env.*
+__pycache__/
+*.pyc
+.venv/
+# vídeos e exports de sensores nunca vão para o git (LGPD / tamanho)
+data/raw/
+*.mp4
+*.mov

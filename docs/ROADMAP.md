@@ -1,0 +1,25 @@
+# Roadmap
+
+## Fase 0: protótipo (✓ este repositório)
+- [x] Dashboard interativo com dados simulados (replay, jogador, comparação, equipe, fontes, relatório)
+- [x] Modelo de fusão vídeo + sensor
+- [x] Esqueletos dos serviços de visão e de sensores
+
+## Fase 1: primeiro jogo real
+- [ ] Gravar uma partida com câmera fixa e alta (que mostre o campo inteiro)
+- [ ] Rodar `services/vision` e ajustar a calibração
+- [ ] Tela de **identificação**: clicar num track e atribuir o atleta
+- [ ] Importar `tracking.json` no dashboard (no lugar do simulador)
+- [ ] Marcação semiautomática de eventos (passe, chute, desarme) na linha do tempo
+
+## Fase 2: sensores
+- [ ] Integrar com um fornecedor de colete ou com cintas cardíacas Bluetooth
+- [ ] Rotular os tracks do vídeo automaticamente pela correlação com o colete
+- [ ] Histórico de carga semanal (ACWR) e alertas de risco de lesão
+
+## Fase 3: produto
+- [ ] Backend (FastAPI + PostgreSQL/TimescaleDB), autenticação por clube
+- [ ] Temporada: evolução do atleta jogo a jogo
+- [ ] Detecção automática de eventos com IA
+- [ ] Relatório de scout exportável (PDF) e compartilhável
+- [ ] App do atleta (ver o próprio relatório)
