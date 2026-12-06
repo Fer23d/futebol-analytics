@@ -114,6 +114,27 @@ export function TeamSetupView() {
     }
   };
 
+  const clearAll = () => {
+    const athletes = state.teams.reduce((n, t) => n + t.athletes.length, 0);
+    const msg =
+      `Apagar TODOS os dados salvos neste navegador?
+
+` +
+      `• ${state.teams.length} ${state.teams.length === 1 ? 'time' : 'times'}
+` +
+      `• ${athletes} ${athletes === 1 ? 'atleta' : 'atletas'}
+` +
+      `• escalações, bancos e esquemas gravados
+
+` +
+      `Esta ação não pode ser desfeita. Se quiser guardar algum time, use "Exportar" antes.`;
+    if (!window.confirm(msg)) return;
+    store.clearAll();
+    setSelected(null);
+    setCreating(false);
+    flash('Dados apagados');
+  };
+
   const teamBar = (
     <div className="team-bar">
       {state.teams.map((t) => (
@@ -125,6 +146,11 @@ export function TeamSetupView() {
       ))}
       <button className="btn" onClick={() => setCreating(true)}>+ Novo time</button>
       <button className="btn" onClick={() => fileRef.current?.click()}>Importar time</button>
+      {state.teams.length > 0 && (
+        <button className="btn danger push-right" onClick={clearAll} title="Apaga todos os times, atletas e esquemas gravados neste navegador">
+          Limpar dados
+        </button>
+      )}
       <input
         ref={fileRef}
         type="file"

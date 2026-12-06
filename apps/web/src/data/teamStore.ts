@@ -124,6 +124,8 @@ export interface TeamStore {
   toggleBench: (athleteId: string) => void;
   autoLineup: () => void;
   setUseInMatch: (v: boolean) => void;
+  /** apaga todos os times, atletas e esquemas gravados neste navegador */
+  clearAll: () => void;
 }
 
 export function useTeamStore(): TeamStore {
@@ -301,8 +303,14 @@ export function useTeamStore(): TeamStore {
 
   const setUseInMatch = useCallback((v: boolean) => patchActive((t) => ({ ...t, useInMatch: v })), [patchActive]);
 
+  const clearAll = useCallback(() => {
+    // remove também o elenco da versão anterior, senão ele seria migrado de novo
+    localStorage.removeItem(LEGACY_KEY);
+    setState({ version: 2, teams: [], activeTeamId: null });
+  }, []);
+
   return {
-    state, team, createTeam, updateTeam, changeModality, deleteTeam, setActive, addTeam,
+    clearAll, state, team, createTeam, updateTeam, changeModality, deleteTeam, setActive, addTeam,
     upsertAthlete, removeAthlete, setSlot, swapSlots, moveSlot, setSlotRole, applyFormation,
     saveFormation, deleteFormation, toggleBench, autoLineup, setUseInMatch,
   };

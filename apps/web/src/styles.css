@@ -956,6 +956,9 @@ select:focus {
   flex-wrap: wrap;
   align-items: center;
 }
+.team-bar .push-right {
+  margin-left: auto;
+}
 .team-pill {
   display: inline-flex;
   gap: 8px;
