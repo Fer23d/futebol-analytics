@@ -195,16 +195,31 @@ export function minuteSeries(
  * Posições do atleta no intervalo, sempre na perspectiva de quem ataca para a direita
  * (o visitante é girado 180°), para comparar atletas dos dois times no mesmo desenho.
  */
-function attackingSamples(match: Match, playerId: string, source: DataSource, range: TimeRange) {
+export type HeatPhase = 'all' | 'attack' | 'defense';
+
+export const PHASE_LABEL: Record<HeatPhase, string> = {
+  all: 'Jogo todo',
+  attack: 'Com a bola',
+  defense: 'Sem a bola',
+};
+
+function attackingSamples(match: Match, playerId: string, source: DataSource, range: TimeRange, phase: HeatPhase = 'all') {
   const s = getSeries(match, playerId, source);
   const away = match.players.find((p) => p.id === playerId)?.team === 'away';
-  const n = Math.max(0, range.to - range.from);
-  const xs = new Float64Array(n);
-  const ys = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
+  const mine = away ? 1 : 0;
+  const len = Math.max(0, range.to - range.from);
+  const xs = new Float64Array(len);
+  const ys = new Float64Array(len);
+  let n = 0;
+  for (let i = 0; i < len; i++) {
     const t = range.from + i;
-    xs[i] = away ? match.length - s.x[t] : s.x[t];
-    ys[i] = away ? match.width - s.y[t] : s.y[t];
+    if (phase !== 'all') {
+      const withBall = match.possession[t] === mine;
+      if ((phase === 'attack') !== withBall) continue;
+    }
+    xs[n] = away ? match.length - s.x[t] : s.x[t];
+    ys[n] = away ? match.width - s.y[t] : s.y[t];
+    n++;
   }
   return { xs, ys, n };
 }
@@ -215,6 +230,8 @@ export interface HeatDensity {
   /** fração do tempo por célula, já suavizada (soma ≈ 1) */
   values: Float64Array;
   max: number;
+  /** segundos considerados (após o filtro de fase) */
+  seconds: number;
 }
 
 /** colunas da grade fina; as linhas seguem a proporção do campo/quadra */
@@ -225,10 +242,10 @@ export const DENSITY_COLS = 84;
  * O raio da suavização é proporcional ao tamanho do campo (~3,5% do comprimento),
  * então o desenho tem o mesmo "grão" no campo, no society e no futsal.
  */
-export function heatDensity(match: Match, playerId: string, source: DataSource, range: TimeRange): HeatDensity {
+export function heatDensity(match: Match, playerId: string, source: DataSource, range: TimeRange, phase: HeatPhase = 'all'): HeatDensity {
   const cols = DENSITY_COLS;
   const rows = Math.max(8, Math.round((cols * match.width) / match.length));
-  const { xs, ys, n } = attackingSamples(match, playerId, source, range);
+  const { xs, ys, n } = attackingSamples(match, playerId, source, range, phase);
   const raw = new Float64Array(cols * rows);
   for (let i = 0; i < n; i++) {
     const c = Math.min(cols - 1, Math.max(0, Math.floor((xs[i] / match.length) * cols)));
@@ -265,7 +282,7 @@ export function heatDensity(match: Match, playerId: string, source: DataSource, 
     values[i] /= total;
     if (values[i] > max) max = values[i];
   }
-  return { cols, rows, values, max };
+  return { cols, rows, values, max, seconds: n };
 }
 
 /** Zonas táticas: 6 faixas ao longo do campo × 3 corredores (esquerda, centro, direita de quem ataca). */
@@ -282,10 +299,11 @@ export interface ZoneSummary {
   /** posição média (perspectiva de ataque para a direita) */
   avgX: number;
   avgY: number;
+  seconds: number;
 }
 
-export function zoneSummary(match: Match, playerId: string, source: DataSource, range: TimeRange): ZoneSummary {
-  const { xs, ys, n } = attackingSamples(match, playerId, source, range);
+export function zoneSummary(match: Match, playerId: string, source: DataSource, range: TimeRange, phase: HeatPhase = 'all'): ZoneSummary {
+  const { xs, ys, n } = attackingSamples(match, playerId, source, range, phase);
   const zones = new Array(ZONE_COLS * ZONE_ROWS).fill(0);
   const thirds: [number, number, number] = [0, 0, 0];
   const corridors: [number, number, number] = [0, 0, 0];
@@ -307,7 +325,135 @@ export function zoneSummary(match: Match, playerId: string, source: DataSource, 
     corridors: corridors.map((v) => v / d) as [number, number, number],
     avgX: sx / d,
     avgY: sy / d,
+    seconds: n,
   };
+}
+
+/**
+ * Área de atuação: menor região que concentra `share` do tempo (ex.: 0,5 = metade).
+ * Devolve o limiar de densidade e a área em m².
+ */
+export function coreArea(d: HeatDensity, match: Match, share: number) {
+  const sorted = Array.from(d.values).sort((a, b) => b - a);
+  let acc = 0;
+  let cells = 0;
+  let level = 0;
+  for (const v of sorted) {
+    if (acc >= share || v <= 0) break;
+    acc += v;
+    cells++;
+    level = v;
+  }
+  const cellArea = (match.length / d.cols) * (match.width / d.rows);
+  return { level, areaM2: cells * cellArea, fieldShare: cells / d.values.length };
+}
+
+/**
+ * Contorno (marching squares) da grade no nível dado, em metros. Os segmentos são
+ * devolvidos já como comando de caminho SVG ("M x y L x y ...").
+ */
+export function contourPath(d: HeatDensity, match: Match, level: number): string {
+  if (level <= 0) return '';
+  const cw = match.length / d.cols;
+  const rh = match.width / d.rows;
+  const at = (c: number, r: number) => {
+    if (c < 0 || r < 0 || c >= d.cols || r >= d.rows) return 0;
+    return d.values[r * d.cols + c];
+  };
+  // centros das células em metros
+  const px = (c: number) => (c + 0.5) * cw;
+  const py = (r: number) => (r + 0.5) * rh;
+  const lerp = (a: number, b: number) => (a === b ? 0.5 : (level - a) / (b - a));
+  type Pt = [number, number];
+  const segs: [Pt, Pt][] = [];
+  for (let r = -1; r < d.rows; r++) {
+    for (let c = -1; c < d.cols; c++) {
+      const tl = at(c, r);
+      const tr = at(c + 1, r);
+      const br = at(c + 1, r + 1);
+      const bl = at(c, r + 1);
+      const idx = (tl >= level ? 8 : 0) | (tr >= level ? 4 : 0) | (br >= level ? 2 : 0) | (bl >= level ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+      const top: [number, number] = [px(c) + cw * lerp(tl, tr), py(r)];
+      const right: [number, number] = [px(c + 1), py(r) + rh * lerp(tr, br)];
+      const bottom: [number, number] = [px(c) + cw * lerp(bl, br), py(r + 1)];
+      const left: [number, number] = [px(c), py(r) + rh * lerp(tl, bl)];
+      const seg = (a: [number, number], b: [number, number]) => segs.push([a, b]);
+      switch (idx) {
+        case 1: case 14: seg(left, bottom); break;
+        case 2: case 13: seg(bottom, right); break;
+        case 3: case 12: seg(left, right); break;
+        case 4: case 11: seg(top, right); break;
+        case 6: case 9: seg(top, bottom); break;
+        case 7: case 8: seg(left, top); break;
+        case 5: seg(left, top); seg(bottom, right); break;
+        case 10: seg(top, right); seg(left, bottom); break;
+      }
+    }
+  }
+  return chainSegments(segs);
+}
+
+/** Junta segmentos que se tocam em linhas contínuas (o tracejado não reinicia a cada célula). */
+function chainSegments(segs: [[number, number], [number, number]][]): string {
+  const key = (p: [number, number]) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`;
+  const byEnd = new Map<string, number[]>();
+  segs.forEach(([a, b], i) => {
+    for (const p of [a, b]) {
+      const k = key(p);
+      const list = byEnd.get(k);
+      if (list) list.push(i);
+      else byEnd.set(k, [i]);
+    }
+  });
+  const used = new Uint8Array(segs.length);
+  const next = (p: [number, number]) => byEnd.get(key(p))?.find((i) => !used[i]);
+  const out: string[] = [];
+  const fmt = (p: [number, number]) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
+  for (let i = 0; i < segs.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    const line: [number, number][] = [segs[i][0], segs[i][1]];
+    // estende para frente e para trás
+    for (const forward of [true, false]) {
+      for (;;) {
+        const end = forward ? line[line.length - 1] : line[0];
+        const j = next(end);
+        if (j === undefined) break;
+        used[j] = 1;
+        const [a, b] = segs[j];
+        const other = key(a) === key(end) ? b : a;
+        if (forward) line.push(other);
+        else line.unshift(other);
+      }
+    }
+    const closed = line.length > 2 && key(line[0]) === key(line[line.length - 1]);
+    out.push(`M${line.map(fmt).join('L')}${closed ? 'Z' : ''}`);
+  }
+  return out.join('');
+}
+
+/**
+ * Diferença entre o mapa do atleta e a média dos outros atletas da mesma função
+ * (dos dois times, na perspectiva de ataque). Positivo = o atleta fica mais ali.
+ */
+export function heatVsRole(match: Match, playerId: string, source: DataSource, range: TimeRange, phase: HeatPhase = 'all') {
+  const me = match.players.find((p) => p.id === playerId);
+  const peers = match.players.filter((p) => p.id !== playerId && p.role === me?.role);
+  const mine = heatDensity(match, playerId, source, range, phase);
+  if (!peers.length) return { peers: 0, diff: null as Float64Array | null, maxAbs: 0, cols: mine.cols, rows: mine.rows };
+  const avg = new Float64Array(mine.values.length);
+  for (const p of peers) {
+    const d = heatDensity(match, p.id, source, range, phase);
+    for (let i = 0; i < avg.length; i++) avg[i] += d.values[i] / peers.length;
+  }
+  const diff = new Float64Array(avg.length);
+  let maxAbs = 0;
+  for (let i = 0; i < diff.length; i++) {
+    diff[i] = mine.values[i] - avg[i];
+    maxAbs = Math.max(maxAbs, Math.abs(diff[i]));
+  }
+  return { peers: peers.length, diff, maxAbs, cols: mine.cols, rows: mine.rows };
 }
 
 /** Posição média (para o "mapa de posicionamento" da equipe). */

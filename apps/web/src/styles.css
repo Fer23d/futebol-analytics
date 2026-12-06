@@ -1189,10 +1189,6 @@ select:focus {
 }
 
 /* ---------------------------------------------------------- mapa de calor */
-.heat-head {
-  justify-content: space-between;
-  align-items: center;
-}
 .zone-label {
   fill: var(--text);
   stroke: var(--pitch-bg);
@@ -1257,4 +1253,41 @@ select:focus {
 }
 .heat-foot .scale {
   flex: 1 1 220px;
+}
+
+.heat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.heat-dir {
+  margin-left: auto;
+}
+.btn.small {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.heat-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.heat-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+}
+.heat-stats b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .heat-stats {
+    grid-template-columns: 1fr 1fr;
+  }
 }

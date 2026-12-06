@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heatDensity, zoneSummary } from './metrics';
+import { contourPath, coreArea, heatDensity, heatVsRole, zoneSummary } from './metrics';
 import { simulateMatch } from './simulator';
 
 const sum = (a: ArrayLike<number>) => Array.from(a).reduce((s, v) => s + v, 0);
@@ -41,5 +41,43 @@ describe('mapa de calor', () => {
     const ata = zoneSummary(m, 'home-9', 'fusion', range);
     const zag = zoneSummary(m, 'home-3', 'fusion', range);
     expect(ata.thirds[2]).toBeGreaterThan(zag.thirds[2]);
+  });
+});
+
+describe('mapa de calor — fases, área de atuação e comparação', () => {
+  const m = simulateMatch(7);
+  const range = { from: 0, to: m.duration };
+
+  it('posse por segundo: com bola + sem bola = jogo todo', () => {
+    expect(m.possession).toHaveLength(m.duration);
+    const all = zoneSummary(m, 'home-9', 'fusion', range, 'all').seconds;
+    const att = zoneSummary(m, 'home-9', 'fusion', range, 'attack').seconds;
+    const def = zoneSummary(m, 'home-9', 'fusion', range, 'defense').seconds;
+    expect(att + def).toBe(all);
+    expect(att).toBeGreaterThan(0);
+    expect(def).toBeGreaterThan(0);
+  });
+
+  it('com a bola o atacante joga mais à frente do que sem a bola', () => {
+    const att = zoneSummary(m, 'home-9', 'fusion', range, 'attack');
+    const def = zoneSummary(m, 'home-9', 'fusion', range, 'defense');
+    expect(att.avgX).toBeGreaterThan(def.avgX);
+  });
+
+  it('área de 50% é menor que a de 80% e o contorno é desenhado', () => {
+    const d = heatDensity(m, 'home-7', 'fusion', range);
+    const a50 = coreArea(d, m, 0.5);
+    const a80 = coreArea(d, m, 0.8);
+    expect(a50.areaM2).toBeGreaterThan(0);
+    expect(a50.areaM2).toBeLessThan(a80.areaM2);
+    expect(a80.fieldShare).toBeLessThan(1);
+    expect(contourPath(d, m, a50.level)).toMatch(/^M/);
+  });
+
+  it('diferença vs. posição soma zero e compara com os pares', () => {
+    const r = heatVsRole(m, 'home-3', 'fusion', range);
+    expect(r.peers).toBeGreaterThan(0);
+    expect(sum(r.diff!)).toBeCloseTo(0, 6);
+    expect(r.maxAbs).toBeGreaterThan(0);
   });
 });

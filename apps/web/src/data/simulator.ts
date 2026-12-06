@@ -307,6 +307,8 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
   }
   const ballX = new Float32Array(N);
   const ballY = new Float32Array(N);
+  /** time com a bola a cada segundo: 0 = casa, 1 = visitante */
+  const possessionArr = new Uint8Array(N);
   const events: MatchEvent[] = [];
   let evId = 0;
 
@@ -339,6 +341,7 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
     const by = holder.y;
     ballX[t] = bx;
     ballY[t] = by;
+    possessionArr[t] = possession === 'home' ? 0 : 1;
 
     // quem pressiona: os 2 defensores mais próximos da bola
     const defending = teamOf(other(possession))
@@ -594,6 +597,7 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
     tracks,
     ballX,
     ballY,
+    possession: possessionArr,
     events,
   };
 }

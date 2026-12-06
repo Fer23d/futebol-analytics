@@ -104,6 +104,8 @@ export interface Match {
   tracks: Record<string, PlayerTrack>;
   ballX: Float32Array;
   ballY: Float32Array;
+  /** time com a bola a cada segundo: 0 = casa, 1 = visitante */
+  possession: Uint8Array;
   events: MatchEvent[];
 }
 
