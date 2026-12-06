@@ -78,6 +78,10 @@ describe('time', () => {
     expect(s.teams[0].lineup).toEqual(t.lineup);
   });
 
+  it('elenco antigo vazio não vira time', () => {
+    expect(migrateLegacy({ version: 1, team: { name: 'Meu Time', short: 'MEU' }, athletes: [], lineup: [], useInMatch: false })).toBeNull();
+  });
+
   it('importação rejeita arquivo inválido', () => {
     expect(() => parseTeam({ foo: 1 })).toThrow();
   });

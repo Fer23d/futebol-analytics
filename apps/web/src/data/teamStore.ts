@@ -75,7 +75,8 @@ export function parseTeam(raw: unknown): TeamData {
 /** Migra o elenco único da versão anterior (sempre futebol de campo, 4-3-3). */
 export function migrateLegacy(raw: unknown): TeamsState | null {
   const r = raw as { version?: number; team?: { name: string; short: string }; athletes?: AthleteProfile[]; lineup?: (string | null)[]; useInMatch?: boolean };
-  if (!r || r.version !== 1 || !Array.isArray(r.athletes)) return null;
+  // elenco antigo vazio (só abriu a página): nada para migrar
+  if (!r || r.version !== 1 || !Array.isArray(r.athletes) || r.athletes.length === 0) return null;
   const team = newTeam(r.team?.name ?? 'Meu Time', r.team?.short ?? 'MEU', 'campo');
   const migrated = normalizeTeam({ ...team, athletes: r.athletes, lineup: r.lineup ?? [], useInMatch: !!r.useInMatch });
   return { version: 2, teams: [migrated], activeTeamId: migrated.id };
