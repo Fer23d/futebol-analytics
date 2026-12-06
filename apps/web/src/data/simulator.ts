@@ -75,6 +75,36 @@ const AWAY_442: Slot[] = [
   { role: 'ATA', number: 11, ax: 0.63, ay: 0.6 },
 ];
 
+/** Vagas da escalação do time da casa (4-3-3), na ordem de HOME_433. */
+export const LINEUP_SLOTS: { role: Role; label: string; number: number }[] = [
+  { role: 'GOL', label: 'Goleiro', number: 1 },
+  { role: 'LAT', label: 'Lateral esquerdo', number: 2 },
+  { role: 'ZAG', label: 'Zagueiro (esq.)', number: 3 },
+  { role: 'ZAG', label: 'Zagueiro (dir.)', number: 4 },
+  { role: 'LAT', label: 'Lateral direito', number: 6 },
+  { role: 'VOL', label: 'Volante', number: 5 },
+  { role: 'MEI', label: 'Meia (esq.)', number: 8 },
+  { role: 'MEI', label: 'Meia (dir.)', number: 10 },
+  { role: 'PON', label: 'Ponta esquerda', number: 7 },
+  { role: 'PON', label: 'Ponta direita', number: 11 },
+  { role: 'ATA', label: 'Centroavante', number: 9 },
+];
+
+/** Posição base (0..1) de cada vaga, para desenhar a escalação no campo. */
+export const LINEUP_POS = HOME_433.map((s) => ({ ax: s.ax, ay: s.ay }));
+
+/** Dados reais que substituem os simulados numa vaga da escalação. */
+export interface LineupOverride {
+  name: string;
+  number: number;
+  hrMax: number;
+  hrRest: number;
+}
+
+export interface SimulateOptions {
+  home?: { name: string; short: string; lineup: (LineupOverride | null)[] };
+}
+
 const FIRST = [
   'Lucas', 'Gabriel', 'Rafael', 'Mateus', 'Pedro', 'Thiago', 'Bruno', 'Felipe', 'Gustavo', 'Vitor',
   'Caio', 'João', 'Diego', 'Henrique', 'Renan', 'Davi', 'Igor', 'André', 'Marcos', 'Leandro',
@@ -132,7 +162,7 @@ function xgModel(xAtt: number, yAtt: number) {
   return 1 / (1 + Math.exp(-z));
 }
 
-export function simulateMatch(seed: number): Match {
+export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
   const rng = mulberry32(seed);
   const usedNames = new Set<string>();
   const makeName = () => {
@@ -145,12 +175,14 @@ export function simulateMatch(seed: number): Match {
     }
   };
 
+  const realNumbers = new Set((opts.home?.lineup ?? []).filter((x): x is LineupOverride => !!x).map((x) => x.number));
+  const takenHome = new Set<number>();
   const sims: Sim[] = [];
   for (const [side, slots] of [
     ['home', HOME_433],
     ['away', AWAY_442],
   ] as const) {
-    for (const slot of slots) {
+    for (const [slotIdx, slot] of slots.entries()) {
       const age = 19 + Math.floor(rng() * 14);
       const p: Player = {
         id: `${side}-${slot.number}`,
@@ -161,6 +193,23 @@ export function simulateMatch(seed: number): Match {
         hrMax: Math.round(208 - 0.7 * age + gauss(rng) * 4),
         hrRest: Math.round(52 + rng() * 10),
       };
+      // atleta cadastrado nesta vaga: usa os dados dele (o rng é consumido igual, para a
+      // partida continuar a mesma com ou sem elenco)
+      const real = side === 'home' ? opts.home?.lineup[slotIdx] : null;
+      if (real) {
+        p.id = `${side}-${real.number}`;
+        p.name = real.name;
+        p.number = real.number;
+        p.hrMax = real.hrMax;
+        p.hrRest = real.hrRest;
+      } else if (side === 'home' && realNumbers.has(slot.number)) {
+        // número já usado por um atleta cadastrado: o simulado ganha outro
+        let n = 12;
+        while (realNumbers.has(n) || takenHome.has(n)) n++;
+        p.id = `${side}-${n}`;
+        p.number = n;
+      }
+      if (side === 'home') takenHome.add(p.number);
       const [x, y] = fromAtt(side, slot.ax * PITCH_L, slot.ay * PITCH_W);
       sims.push({
         p,
@@ -468,7 +517,7 @@ export function simulateMatch(seed: number): Match {
     duration: N,
     halfTime: HALF,
     teams: {
-      home: { side: 'home', name: 'Atlético Serrano', short: 'ATS' },
+      home: { side: 'home', name: opts.home?.name ?? 'Atlético Serrano', short: opts.home?.short ?? 'ATS' },
       away: { side: 'away', name: 'União Litoral', short: 'UNL' },
     },
     players: sims.map((s) => s.p),

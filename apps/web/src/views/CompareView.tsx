@@ -14,8 +14,9 @@ export function CompareView() {
   const rows = useAllMetrics();
   const [aId, setA] = useState(player.id);
   const [bId, setB] = useState(player.team === 'home' ? 'away-9' : 'home-9');
-  const a = rows.find((r) => r.player.id === aId)!;
-  const b = rows.find((r) => r.player.id === bId)!;
+  // o elenco pode mudar e o atleta escolhido deixar de existir: cai para um padrão válido
+  const a = rows.find((r) => r.player.id === aId) ?? rows.find((r) => r.player.id === player.id)!;
+  const b = rows.find((r) => r.player.id === bId) ?? rows.find((r) => r.player.team !== a.player.team && r.player.role === 'ATA')!;
   // comparação é entre atletas, não times: slots 1 e 3 para não confundir com a cor dos times
   const ca = theme.series[0];
   const cb = theme.series[2];

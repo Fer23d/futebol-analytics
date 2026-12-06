@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { DataSource } from './domain/types';
 import { simulateMatch } from './data/simulator';
+import { RosterContext, rosterToSimOptions } from './data/rosterContext';
+import { useRosterStore } from './data/rosterStore';
 import { AppContext, periodRange, type PeriodKey } from './state';
 import { THEMES, ThemeContext, type ThemeMode } from './theme/theme';
 import { CompareView } from './views/CompareView';
 import { PlayerView } from './views/PlayerView';
 import { ReplayView } from './views/ReplayView';
 import { ReportView } from './views/ReportView';
+import { RosterView } from './views/RosterView';
 import { SourcesView } from './views/SourcesView';
 import { TeamView } from './views/TeamView';
 
 const TABS = [
+  { id: 'elenco', label: 'Elenco', view: RosterView },
   { id: 'partida', label: 'Partida', view: ReplayView },
   { id: 'jogador', label: 'Jogador', view: PlayerView },
   { id: 'comparar', label: 'Comparar', view: CompareView },
@@ -37,7 +41,10 @@ function useHashTab(): TabId {
 
 export function App() {
   const [seed, setSeed] = useState(7);
-  const match = useMemo(() => simulateMatch(seed), [seed]);
+  const rosterStore = useRosterStore();
+  // a partida só é recalculada quando o que o simulador usa muda (não a cada tecla no formulário)
+  const simKey = JSON.stringify(rosterToSimOptions(rosterStore.roster));
+  const match = useMemo(() => simulateMatch(seed, JSON.parse(simKey)), [seed, simKey]);
   const [playerId, setPlayerId] = useState('home-10');
   const [source, setSource] = useState<DataSource>('fusion');
   const [period, setPeriod] = useState<PeriodKey>('all');
@@ -52,10 +59,14 @@ export function App() {
   }, [mode]);
 
   const range = useMemo(() => periodRange(match, period), [match, period]);
-  const player = match.players.find((p) => p.id === playerId) ?? match.players[0];
+  const player =
+    match.players.find((p) => p.id === playerId) ??
+    match.players.find((p) => p.team === 'home' && p.role !== 'GOL') ??
+    match.players[0];
   const View = TABS.find((t) => t.id === tab)!.view;
 
   return (
+    <RosterContext.Provider value={rosterStore}>
     <ThemeContext.Provider value={THEMES[mode]}>
       <AppContext.Provider value={{ match, player, setPlayerId, source, setSource, period, setPeriod, range }}>
         <div className="app">
@@ -96,5 +107,6 @@ export function App() {
         </div>
       </AppContext.Provider>
     </ThemeContext.Provider>
+    </RosterContext.Provider>
   );
 }

@@ -19,6 +19,7 @@ npm run build
 
 | Aba | O que mostra |
 |---|---|
+| **Elenco** | Cadastro de atletas (validação, FC máx. estimada pela idade, zonas de FC, consentimento LGPD, responsável para menores), escalação 4-3-3 no campo e opção de usar o elenco na partida. Salvo só no navegador, com exportar/importar JSON |
 | **Partida** | Replay 2D animado dos 22 atletas e da bola, com linha do tempo clicável (finalizações e gols), velocidade de 1× a 60×, rastro e painel ao vivo do atleta (velocidade, FC, distância) |
 | **Jogador** | 12 KPIs comparados com a média da posição, mapa de calor, mapa de ações (passes, finalizações, desarmes), distância por bloco, velocidade, FC e zonas de FC |
 | **Comparar** | Radar de percentis e tabela lado a lado entre dois atletas quaisquer |
