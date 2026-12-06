@@ -5,6 +5,8 @@
 - [x] Modelo de fusão vídeo + sensor
 - [x] Esqueletos dos serviços de visão e de sensores
 - [x] Cadastro de atletas e escalação (salvo no navegador)
+- [x] Times por modalidade (campo, society, futsal) e prancheta tática com esquemas gravados
+- [ ] Simulação de partida e relatórios para futsal e society (hoje só campo)
 
 ## Fase 1: primeiro jogo real
 - [ ] Gravar uma partida com câmera fixa e alta (que mostre o campo inteiro)

@@ -948,3 +948,239 @@ select:focus {
   width: auto;
   flex: none;
 }
+
+/* ---------------------------------------------------------- time / prancheta */
+.team-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.team-pill {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+.team-pill.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.team-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.team-head .jersey {
+  background: var(--surface-2);
+  font-size: 26px;
+}
+.ff.grow {
+  flex: 1;
+  min-width: 200px;
+}
+.rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rules li {
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.modality-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 700px) {
+  .modality-picker {
+    grid-template-columns: 1fr;
+  }
+}
+.modality {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+.modality.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--surface-2);
+}
+.modality-icon {
+  font-size: 22px;
+}
+.modality-count {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.new-team {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grid.tactics {
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .grid.tactics {
+    grid-template-columns: 1fr;
+  }
+}
+.board {
+  border-radius: 10px;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.board:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.token {
+  cursor: grab;
+}
+.token.dragging {
+  cursor: grabbing;
+  opacity: 0.85;
+}
+.shape-badge {
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+}
+.preset-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.preset-row .kpi-label {
+  min-width: 96px;
+}
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.chip.active {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.chip.saved {
+  display: inline-flex;
+  padding: 0;
+  overflow: hidden;
+}
+.chip.saved button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 5px 4px 5px 12px;
+}
+.chip.saved .chip-x {
+  padding: 5px 10px 5px 6px;
+  color: var(--text-2);
+}
+.chip.saved .chip-x:hover {
+  color: var(--bad);
+}
+.count {
+  font-size: 14px;
+}
+.count.ok {
+  color: var(--good);
+}
+.lineup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.link-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.link-row:hover {
+  background: var(--surface-2);
+}
+.role-tag {
+  display: inline-block;
+  min-width: 34px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.bench {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.check.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.empty.tall {
+  height: auto;
+  min-height: 320px;
+  gap: 8px;
+}

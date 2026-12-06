@@ -36,21 +36,6 @@ export interface AthleteProfile {
   updatedAt: string;
 }
 
-export interface TeamProfile {
-  name: string;
-  short: string;
-}
-
-export interface RosterData {
-  version: 1;
-  team: TeamProfile;
-  athletes: AthleteProfile[];
-  /** id do atleta em cada posição da escalação (mesma ordem de LINEUP_SLOTS); null = vaga livre */
-  lineup: (string | null)[];
-  /** usar este elenco na partida em vez dos nomes simulados */
-  useInMatch: boolean;
-}
-
 export const DEFAULT_HR_MAX = 190;
 export const DEFAULT_HR_REST = 60;
 

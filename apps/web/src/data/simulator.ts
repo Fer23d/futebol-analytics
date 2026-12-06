@@ -75,24 +75,6 @@ const AWAY_442: Slot[] = [
   { role: 'ATA', number: 11, ax: 0.63, ay: 0.6 },
 ];
 
-/** Vagas da escalação do time da casa (4-3-3), na ordem de HOME_433. */
-export const LINEUP_SLOTS: { role: Role; label: string; number: number }[] = [
-  { role: 'GOL', label: 'Goleiro', number: 1 },
-  { role: 'LAT', label: 'Lateral esquerdo', number: 2 },
-  { role: 'ZAG', label: 'Zagueiro (esq.)', number: 3 },
-  { role: 'ZAG', label: 'Zagueiro (dir.)', number: 4 },
-  { role: 'LAT', label: 'Lateral direito', number: 6 },
-  { role: 'VOL', label: 'Volante', number: 5 },
-  { role: 'MEI', label: 'Meia (esq.)', number: 8 },
-  { role: 'MEI', label: 'Meia (dir.)', number: 10 },
-  { role: 'PON', label: 'Ponta esquerda', number: 7 },
-  { role: 'PON', label: 'Ponta direita', number: 11 },
-  { role: 'ATA', label: 'Centroavante', number: 9 },
-];
-
-/** Posição base (0..1) de cada vaga, para desenhar a escalação no campo. */
-export const LINEUP_POS = HOME_433.map((s) => ({ ax: s.ax, ay: s.ay }));
-
 /** Dados reais que substituem os simulados numa vaga da escalação. */
 export interface LineupOverride {
   name: string;
@@ -102,8 +84,16 @@ export interface LineupOverride {
 }
 
 export interface SimulateOptions {
-  home?: { name: string; short: string; lineup: (LineupOverride | null)[] };
+  home?: {
+    name: string;
+    short: string;
+    /** esquema do time (11 vagas, goleiro primeiro); vazio = 4-3-3 padrão */
+    slots?: { role: Role; ax: number; ay: number }[];
+    lineup: (LineupOverride | null)[];
+  };
 }
+
+const DEFAULT_NUMBERS = [1, 2, 3, 4, 6, 5, 8, 10, 7, 11, 9];
 
 const FIRST = [
   'Lucas', 'Gabriel', 'Rafael', 'Mateus', 'Pedro', 'Thiago', 'Bruno', 'Felipe', 'Gustavo', 'Vitor',
@@ -119,6 +109,9 @@ const LAST = [
 /** chance por segundo de iniciar uma corrida de alta intensidade */
 const RUN_RATE: Record<Role, number> = {
   GOL: 0,
+  FIX: 1 / 220,
+  ALA: 1 / 120,
+  PIV: 1 / 110,
   ZAG: 1 / 260,
   VOL: 1 / 200,
   LAT: 1 / 120,
@@ -179,7 +172,12 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
   const takenHome = new Set<number>();
   const sims: Sim[] = [];
   for (const [side, slots] of [
-    ['home', HOME_433],
+    [
+      'home',
+      opts.home?.slots?.length === 11
+        ? opts.home.slots.map((sl, i) => ({ ...sl, number: DEFAULT_NUMBERS[i] }))
+        : HOME_433,
+    ],
     ['away', AWAY_442],
   ] as const) {
     for (const [slotIdx, slot] of slots.entries()) {
@@ -254,7 +252,17 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
   const events: MatchEvent[] = [];
   let evId = 0;
 
-  const findRole = (side: TeamSide, role: Role) => teamOf(side).find((s) => s.p.role === role)!;
+  /**
+   * Atleta da função pedida; se o esquema não tiver essa função (ex.: time sem centroavante),
+   * usa o jogador de linha mais adiantado.
+   */
+  const findRole = (side: TeamSide, role: Role): Sim => {
+    const team = teamOf(side);
+    const exact = team.find((s) => s.p.role === role);
+    if (exact) return exact;
+    const outfield = team.filter((s) => s.p.role !== 'GOL');
+    return outfield.reduce((best, s) => (s.slot.ax > best.slot.ax ? s : best), outfield[0] ?? team[0]);
+  };
   let holder: Sim = findRole('home', 'ATA');
   let passTimer = 2;
 

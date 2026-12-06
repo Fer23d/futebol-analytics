@@ -9,7 +9,8 @@
 
 export type TeamSide = 'home' | 'away';
 
-export type Role = 'GOL' | 'ZAG' | 'LAT' | 'VOL' | 'MEI' | 'PON' | 'ATA';
+/** Funções em campo. FIX/ALA/PIV são do futsal. */
+export type Role = 'GOL' | 'ZAG' | 'LAT' | 'VOL' | 'MEI' | 'PON' | 'ATA' | 'FIX' | 'ALA' | 'PIV';
 
 export const ROLE_LABEL: Record<Role, string> = {
   GOL: 'Goleiro',
@@ -19,6 +20,9 @@ export const ROLE_LABEL: Record<Role, string> = {
   MEI: 'Meia',
   PON: 'Ponta',
   ATA: 'Atacante',
+  FIX: 'Fixo',
+  ALA: 'Ala',
+  PIV: 'Pivô',
 };
 
 export interface Team {

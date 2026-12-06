@@ -1,16 +1,15 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pitch } from '../components/Pitch';
+import type { TeamData } from '../domain/team';
 import { Card } from '../components/ui';
 import {
   FOOT_LABEL, ageFrom, bmi, effectiveHrMax, validateProfile, DEFAULT_HR_REST,
   type AthleteProfile, type Foot, type ProfileErrors,
 } from '../domain/profile';
 import { ROLE_LABEL, type Role } from '../domain/types';
-import { exampleRoster } from '../data/exampleRoster';
 import { HR_ZONES } from '../data/metrics';
-import { useRoster } from '../data/rosterContext';
-import { newId, parseRoster, emptyRoster } from '../data/rosterStore';
-import { LINEUP_POS, LINEUP_SLOTS, PITCH_L, PITCH_W } from '../data/simulator';
+import { MODALITIES } from '../domain/modality';
+import { useTeams } from '../data/teamContext';
+import { newId } from '../data/teamStore';
 import { useViz } from '../theme/theme';
 
 /** Estado do formulário: tudo como texto, convertido ao salvar. */
@@ -86,14 +85,28 @@ function Field({ label, error, hint, required, children, wide }: { label: string
 }
 
 export function RosterView() {
-  const store = useRoster();
-  const { roster } = store;
+  const store = useTeams();
+  const { team } = store;
+  if (!team) {
+    return (
+      <div className="empty tall">
+        <b>Nenhum time cadastrado</b>
+        <p className="muted">Os atletas pertencem a um time. Crie o time (e escolha a modalidade) primeiro.</p>
+        <a className="btn primary" href="#time">Criar time</a>
+      </div>
+    );
+  }
+  return <RosterForTeam team={team} />;
+}
+
+function RosterForTeam({ team }: { team: TeamData }) {
+  const store = useTeams();
+  const roster = team;
   const theme = useViz();
   const [form, setForm] = useState<Form>(EMPTY);
   const [touched, setTouched] = useState(false);
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   const prev = roster.athletes.find((a) => a.id === form.id);
@@ -134,39 +147,6 @@ export function RosterView() {
     flash(`${a.name} excluído`);
   };
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(roster, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `elenco-${(roster.team.short || 'time').toLowerCase()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const importJson = async (file: File) => {
-    try {
-      const data = parseRoster(JSON.parse(await file.text()));
-      if (roster.athletes.length && !window.confirm(`Substituir os ${roster.athletes.length} atletas atuais pelos ${data.athletes.length} do arquivo?`)) return;
-      store.replace(data);
-      flash(`${data.athletes.length} atletas importados`);
-    } catch (e) {
-      window.alert((e as Error).message);
-    }
-  };
-
-  const loadExample = () => {
-    if (roster.athletes.length && !window.confirm('Substituir o elenco atual pelo exemplo?')) return;
-    store.replace(exampleRoster());
-    flash('Elenco de exemplo carregado e escalado');
-  };
-
-  const clearAll = () => {
-    if (!window.confirm('Apagar TODOS os cadastros deste navegador? Esta ação não pode ser desfeita (exporte antes, se quiser guardar).')) return;
-    store.replace(emptyRoster());
-    setForm(EMPTY);
-  };
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return [...roster.athletes]
@@ -174,22 +154,21 @@ export function RosterView() {
       .sort((a, b) => a.number - b.number);
   }, [roster.athletes, query]);
 
-  const byId = new Map(roster.athletes.map((a) => [a.id, a]));
-  const filled = roster.lineup.filter(Boolean).length;
+  const spec = MODALITIES[team.modality];
 
   return (
     <>
       <div className="roster-intro">
         <div>
-          <h2>Elenco</h2>
+          <h2>Elenco · {team.name}</h2>
           <p className="muted">
-            Cadastre os atletas, monte a escalação e ative <b>Usar meu elenco na partida</b>: todas as abas passam a mostrar
-            seus atletas (com a FC máxima de cada um) sobre a partida simulada.
+            {spec.label}: {spec.players} titulares + até {spec.benchMax} reservas por jogo. Escalação e banco ficam em{' '}
+            <a href="#time">Time</a>. O elenco pode ter quantos atletas quiser.
           </p>
         </div>
         <div className="privacy">
-          🔒 Os cadastros ficam salvos <b>só neste navegador</b>, nada é enviado para servidor. Use Exportar para fazer
-          backup ou levar para outro computador.
+          🔒 Os cadastros ficam salvos <b>só neste navegador</b>, nada é enviado para servidor. Para backup, use Exportar
+          na aba Time.
         </div>
       </div>
 
@@ -217,7 +196,7 @@ export function RosterView() {
               <Field label="Posição" required error={shownErrors.role}>
                 <select value={form.role} onChange={(e) => set('role')(e.target.value as Role)}>
                   <option value="">Selecione…</option>
-                  {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
+                  {spec.roles.map((r) => (
                     <option key={r} value={r}>{ROLE_LABEL[r]}</option>
                   ))}
                 </select>
@@ -299,7 +278,7 @@ export function RosterView() {
             <div>
               <h3>{form.nickname || form.name || 'Nome do atleta'}</h3>
               <p className="muted">
-                {form.role ? ROLE_LABEL[form.role] : 'Posição'} · {roster.team.name}
+                {form.role ? ROLE_LABEL[form.role] : 'Posição'} · {team.name}
               </p>
             </div>
           </div>
@@ -332,35 +311,8 @@ export function RosterView() {
 
       <Card
         title={`Atletas cadastrados (${roster.athletes.length})`}
-        actions={
-          <div className="toolbar">
-            <button className="btn" onClick={loadExample}>Carregar exemplo</button>
-            <button className="btn" onClick={exportJson} disabled={!roster.athletes.length}>Exportar JSON</button>
-            <button className="btn" onClick={() => fileRef.current?.click()}>Importar JSON</button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void importJson(f);
-                e.target.value = '';
-              }}
-            />
-            {roster.athletes.length > 0 && <button className="btn danger" onClick={clearAll}>Apagar tudo</button>}
-          </div>
-        }
       >
         <div className="filterbar">
-          <label className="field">
-            <span>Nome do time</span>
-            <input value={roster.team.name} onChange={(e) => store.setTeam({ ...roster.team, name: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>Sigla</span>
-            <input value={roster.team.short} maxLength={4} style={{ width: 80 }} onChange={(e) => store.setTeam({ ...roster.team, short: e.target.value.toUpperCase() })} />
-          </label>
           <label className="field grow">
             <span>Buscar</span>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, número ou posição" />
@@ -369,7 +321,7 @@ export function RosterView() {
         {roster.athletes.length === 0 ? (
           <div className="empty">
             <b>Nenhum atleta ainda</b>
-            <p className="muted">Preencha o formulário acima ou clique em <b>Carregar exemplo</b> para testar com 16 atletas fictícios.</p>
+            <p className="muted">Preencha o formulário acima. Para testar rápido, crie um time de exemplo na aba <a href="#time">Time</a>.</p>
           </div>
         ) : (
           <div className="table-scroll">
@@ -383,7 +335,7 @@ export function RosterView() {
                   <th className="num">Alt./Peso</th>
                   <th className="num">FC máx.</th>
                   <th>Sensor</th>
-                  <th>Escalado</th>
+                  <th>Jogo</th>
                   <th>LGPD</th>
                   <th />
                 </tr>
@@ -391,6 +343,7 @@ export function RosterView() {
               <tbody>
                 {filtered.map((a) => {
                   const slot = roster.lineup.indexOf(a.id);
+                  const benched = roster.bench.includes(a.id);
                   const h = effectiveHrMax(a);
                   return (
                     <tr key={a.id} className={form.id === a.id ? 'editing' : ''}>
@@ -404,7 +357,7 @@ export function RosterView() {
                       <td className="num">{a.heightCm ?? '—'} / {a.weightKg?.toLocaleString('pt-BR') ?? '—'}</td>
                       <td className="num" title={h.source}>{h.value}{h.source !== 'informada' && '*'}</td>
                       <td>{a.sensorId ?? <span className="muted">—</span>}</td>
-                      <td>{slot >= 0 ? LINEUP_SLOTS[slot].label : <span className="muted">reserva</span>}</td>
+                      <td>{slot >= 0 ? <>Titular · {roster.formation.slots[slot].role}</> : benched ? 'Banco' : <span className="muted">não relacionado</span>}</td>
                       <td>{a.consent ? '✓' : <span className="err">pendente</span>}</td>
                       <td className="row-actions">
                         <button className="link" onClick={() => edit(a)}>Editar</button>
@@ -417,76 +370,6 @@ export function RosterView() {
             </table>
             <p className="muted small">* FC máxima estimada (sem teste físico informado).</p>
           </div>
-        )}
-      </Card>
-
-      <Card
-        title={`Escalação 4-3-3 (${filled}/11)`}
-        subtitle="Vagas sem atleta continuam com jogadores simulados"
-        actions={
-          <div className="toolbar">
-            <button className="btn" onClick={store.autoLineup} disabled={!roster.athletes.length}>Escalar automaticamente</button>
-            <label className={`switch ${roster.useInMatch ? 'on' : ''}`}>
-              <input type="checkbox" checked={roster.useInMatch} onChange={(e) => store.setUseInMatch(e.target.checked)} disabled={!filled} />
-              <span className="knob" aria-hidden />
-              Usar meu elenco na partida
-            </label>
-          </div>
-        }
-      >
-        <div className="grid lineup">
-          <div className="map-wrap">
-            <Pitch>
-              {LINEUP_SLOTS.map((s, i) => {
-                const a = roster.lineup[i] ? byId.get(roster.lineup[i]!) : undefined;
-                const x = LINEUP_POS[i].ax * PITCH_L * 1.35 + 2;
-                const y = LINEUP_POS[i].ay * PITCH_W;
-                return (
-                  <g key={i} transform={`translate(${Math.min(x, 96)} ${y})`}>
-                    <circle r={3} fill={a ? theme.series[0] : 'var(--pitch-bg)'} stroke={a ? 'var(--pitch-bg)' : 'var(--axis)'} strokeWidth={0.4} strokeDasharray={a ? undefined : '1 0.8'} />
-                    <text y={1} textAnchor="middle" className="dot-num big" style={{ fill: a ? '#fff' : 'var(--text-2)' }}>
-                      {a ? a.number : '+'}
-                    </text>
-                    <text y={5.6} textAnchor="middle" className="slot-name">
-                      {a ? (a.nickname || a.name.split(' ')[0]) : s.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </Pitch>
-          </div>
-          <div className="slots">
-            {LINEUP_SLOTS.map((s, i) => {
-              const current = roster.lineup[i];
-              const sorted = [...roster.athletes].sort((a, b) => Number(b.role === s.role) - Number(a.role === s.role) || a.number - b.number);
-              const wrongRole = current && byId.get(current)?.role !== s.role;
-              return (
-                <label key={i} className="field">
-                  <span>
-                    {s.label}
-                    {wrongRole && <span className="warn"> · fora de posição</span>}
-                  </span>
-                  <select value={current ?? ''} onChange={(e) => store.setSlot(i, e.target.value || null)}>
-                    <option value="">— simulado —</option>
-                    {sorted.map((a) => {
-                      const inSlot = roster.lineup.indexOf(a.id);
-                      return (
-                        <option key={a.id} value={a.id}>
-                          {a.number} · {a.nickname || a.name} ({a.role}){inSlot >= 0 && inSlot !== i ? ' — já escalado' : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-        {roster.useInMatch && filled > 0 && (
-          <p className="callout">
-            ✓ A partida está usando o elenco de <b>{roster.team.name}</b>. Veja em <a href="#partida">Partida</a>,{' '}
-            <a href="#jogador">Jogador</a> ou <a href="#relatorio">Relatório</a>.
-          </p>
         )}
       </Card>
 
