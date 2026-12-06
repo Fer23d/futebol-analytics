@@ -1,3 +1,4 @@
+import type { Modality } from './modality';
 /**
  * Modelo de domínio compartilhado.
  *
@@ -90,6 +91,10 @@ export interface PlayerTrack {
 export interface Match {
   id: string;
   seed: number;
+  modality: Modality;
+  /** dimensões do campo/quadra (m) */
+  length: number;
+  width: number;
   date: string;
   venue: string;
   duration: number;

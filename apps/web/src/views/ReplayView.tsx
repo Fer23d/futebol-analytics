@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pitch } from '../components/Pitch';
+import { Field } from '../components/Field';
 import { Card, Legend, Segmented } from '../components/ui';
 import { ROLE_LABEL } from '../domain/types';
 import { formatClock, scoreAt } from '../data/metrics';
@@ -19,6 +19,8 @@ function lerp(a: Float32Array, t: number) {
 /** Replay 2D da partida com dados de fusão vídeo + sensor. */
 export function ReplayView() {
   const { match, player, setPlayerId } = useApp();
+  /** marcas desenhadas em metros: escala com o tamanho do campo/quadra */
+  const z = match.length / 105;
   const theme = useViz();
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -113,8 +115,8 @@ export function ReplayView() {
           <span className="clock">{formatClock(t)}</span>
         </div>
         <div className="map-wrap">
-          <Pitch>
-            {trail && <path d={trailPath} fill="none" stroke={teamColor(theme, player.team)} strokeWidth={0.35} opacity={0.7} />}
+          <Field modality={match.modality}>
+            {trail && <path d={trailPath} fill="none" stroke={teamColor(theme, player.team)} strokeWidth={0.35 * z} opacity={0.7} />}
             {match.players.map((p) => {
               const s = series[p.id];
               const x = lerp(s.x, t);
@@ -125,7 +127,7 @@ export function ReplayView() {
                 <g
                   key={p.id}
                   className="dot"
-                  transform={`translate(${x} ${y})`}
+                  transform={`translate(${x} ${y}) scale(${z})`}
                   onClick={() => setPlayerId(p.id)}
                   role="button"
                   aria-label={`${p.number} ${p.name}`}
@@ -140,8 +142,8 @@ export function ReplayView() {
                 </g>
               );
             })}
-            <circle cx={lerp(match.ballX, t)} cy={lerp(match.ballY, t)} r={0.7} fill="var(--text)" stroke="var(--pitch-bg)" strokeWidth={0.2} />
-          </Pitch>
+            <circle cx={lerp(match.ballX, t)} cy={lerp(match.ballY, t)} r={0.7 * z} fill="var(--text)" stroke="var(--pitch-bg)" strokeWidth={0.2 * z} />
+          </Field>
         </div>
         <div className="timeline">
           <button className="btn primary" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pausar' : 'Reproduzir'}>

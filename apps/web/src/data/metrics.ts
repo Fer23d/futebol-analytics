@@ -7,7 +7,7 @@
  */
 import type { DataSource, Match, MatchEvent, Player, TimeRange } from '../domain/types';
 import { getSeries } from './sources';
-import { PITCH_L, PITCH_W } from './simulator';
+import { PITCH_L } from './simulator';
 
 export const HSR_MS = 19.8 / 3.6;
 export const SPRINT_MS = 25.2 / 3.6;
@@ -118,7 +118,7 @@ export function computeMetrics(
   const passes = evs.filter((e) => e.type === 'pass');
   const passesOk = passes.filter((e) => e.success).length;
   const dir = player.team === 'home' ? 1 : -1;
-  const progressive = passes.filter((e) => e.success && ((e.toX ?? e.x) - e.x) * dir >= 10).length;
+  const progressive = passes.filter((e) => e.success && ((e.toX ?? e.x) - e.x) * dir >= 10 * (match.length / PITCH_L)).length;
   const shots = evs.filter((e) => e.type === 'shot');
   const tackles = evs.filter((e) => e.type === 'tackle');
 
@@ -200,8 +200,8 @@ export function heatGrid(match: Match, playerId: string, source: DataSource, ran
   const g = new Array(HEAT_COLS * HEAT_ROWS).fill(0);
   const n = Math.max(1, range.to - range.from);
   for (let t = range.from; t < range.to; t++) {
-    const c = Math.min(HEAT_COLS - 1, Math.max(0, Math.floor((s.x[t] / PITCH_L) * HEAT_COLS)));
-    const r = Math.min(HEAT_ROWS - 1, Math.max(0, Math.floor((s.y[t] / PITCH_W) * HEAT_ROWS)));
+    const c = Math.min(HEAT_COLS - 1, Math.max(0, Math.floor((s.x[t] / match.length) * HEAT_COLS)));
+    const r = Math.min(HEAT_ROWS - 1, Math.max(0, Math.floor((s.y[t] / match.width) * HEAT_ROWS)));
     g[r * HEAT_COLS + c]++;
   }
   return g.map((v) => v / n);

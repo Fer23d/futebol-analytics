@@ -6,7 +6,8 @@
 - [x] Esqueletos dos serviços de visão e de sensores
 - [x] Cadastro de atletas e escalação (salvo no navegador)
 - [x] Times por modalidade (campo, society, futsal) e prancheta tática com esquemas gravados
-- [ ] Simulação de partida e relatórios para futsal e society (hoje só campo)
+- [x] Simulação de partida e relatórios para futsal (40 × 20 m, 2 × 20 min) e society (50 × 30 m, 2 × 25 min)
+- [ ] Futsal indoor: trocar GPS por LPS/UWB (sem sinal de satélite em ginásio)
 
 ## Fase 1: primeiro jogo real
 - [ ] Gravar uma partida com câmera fixa e alta (que mostre o campo inteiro)

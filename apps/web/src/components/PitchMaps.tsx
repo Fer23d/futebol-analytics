@@ -1,10 +1,10 @@
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import type { DataSource, MatchEvent, Player, TimeRange } from '../domain/types';
 import { HEAT_COLS, HEAT_ROWS, eventsFor, formatClock, heatGrid } from '../data/metrics';
-import { PITCH_L, PITCH_W } from '../data/simulator';
+import { PITCH_L } from '../data/simulator';
 import { useApp } from '../state';
 import { seqColor, useViz } from '../theme/theme';
-import { Pitch } from './Pitch';
+import { Field } from './Field';
 import { Legend } from './ui';
 
 interface Tip {
@@ -32,13 +32,14 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
   const theme = useViz();
   const grid = heatGrid(match, player.id, source, range);
   const max = Math.max(...grid);
-  const cw = PITCH_L / HEAT_COLS;
-  const ch = PITCH_W / HEAT_ROWS;
+  const z = match.length / PITCH_L;
+  const cw = match.length / HEAT_COLS;
+  const ch = match.width / HEAT_ROWS;
   const { show, hide, el } = useTip();
   const minutes = (range.to - range.from) / 60;
   return (
     <div className="map-wrap">
-      <Pitch onMouseLeave={hide}>
+      <Field modality={match.modality} onMouseLeave={hide}>
         {grid.map((v, i) => {
           if (v === 0) return null;
           const c = i % HEAT_COLS;
@@ -46,11 +47,11 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
           return (
             <rect
               key={i}
-              x={c * cw + 0.1}
-              y={r * ch + 0.1}
-              width={cw - 0.2}
-              height={ch - 0.2}
-              rx={0.4}
+              x={c * cw + 0.1 * z}
+              y={r * ch + 0.1 * z}
+              width={cw - 0.2 * z}
+              height={ch - 0.2 * z}
+              rx={0.4 * z}
               fill={seqColor(theme, Math.sqrt(v / max))}
               opacity={0.92}
               onMouseMove={(e) =>
@@ -65,10 +66,10 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
             />
           );
         })}
-        <text x={PITCH_L / 2} y={PITCH_W + 1.6} className="pitch-note" textAnchor="middle">
+        <text x={match.length / 2} y={match.width + 1.6 * z} className="pitch-note" textAnchor="middle" style={{ fontSize: 1.6 * z }}>
           {player.team === 'home' ? 'ataca →' : '← ataca'}
         </text>
-      </Pitch>
+      </Field>
       {el}
       <div className="scale">
         <span>menos tempo</span>
@@ -91,6 +92,8 @@ export function EventMap({ player, range }: { player: Player; range: TimeRange }
   const failColor = theme.series[7];
   const defColor = theme.series[2];
   const shotColor = theme.series[3];
+  /** marcas desenhadas em metros: escala com o tamanho do campo/quadra */
+  const z = match.length / PITCH_L;
 
   const describe = (e: MatchEvent) => {
     const name = e.targetId ? match.players.find((p) => p.id === e.targetId)?.name : null;
@@ -122,7 +125,7 @@ export function EventMap({ player, range }: { player: Player; range: TimeRange }
           </label>
         ))}
       </div>
-      <Pitch onMouseLeave={hide}>
+      <Field modality={match.modality} onMouseLeave={hide}>
         <defs>
           {[okColor, failColor, shotColor].map((c, i) => (
             <marker key={i} id={`arrow-${i}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
@@ -135,39 +138,39 @@ export function EventMap({ player, range }: { player: Player; range: TimeRange }
             const c = e.success ? okColor : failColor;
             return (
               <g key={e.id} onMouseMove={(m) => show(m, describe(e))}>
-                <line x1={e.x} y1={e.y} x2={e.toX} y2={e.toY} stroke="transparent" strokeWidth={2.5} />
+                <line x1={e.x} y1={e.y} x2={e.toX} y2={e.toY} stroke="transparent" strokeWidth={2.5 * z} />
                 <line
                   x1={e.x} y1={e.y} x2={e.toX} y2={e.toY}
-                  stroke={c} strokeWidth={0.35} opacity={0.75}
+                  stroke={c} strokeWidth={0.35 * z} opacity={0.75}
                   markerEnd={`url(#arrow-${e.success ? 0 : 1})`}
-                  strokeDasharray={e.success ? undefined : '1 0.8'}
+                  strokeDasharray={e.success ? undefined : `${z} ${0.8 * z}`}
                 />
               </g>
             );
           }
           if (e.type === 'shot' && layers.shot) {
-            const r = 0.9 + (e.xg ?? 0) * 5;
+            const r = (0.9 + (e.xg ?? 0) * 5) * z;
             return (
               <g key={e.id} onMouseMove={(m) => show(m, describe(e))}>
-                <line x1={e.x} y1={e.y} x2={e.toX} y2={e.toY} stroke={shotColor} strokeWidth={0.3} markerEnd="url(#arrow-2)" />
-                <circle cx={e.x} cy={e.y} r={r} fill={e.goal ? shotColor : 'var(--pitch-bg)'} stroke={shotColor} strokeWidth={0.4} />
+                <line x1={e.x} y1={e.y} x2={e.toX} y2={e.toY} stroke={shotColor} strokeWidth={0.3 * z} markerEnd="url(#arrow-2)" />
+                <circle cx={e.x} cy={e.y} r={r} fill={e.goal ? shotColor : 'var(--pitch-bg)'} stroke={shotColor} strokeWidth={0.4 * z} />
               </g>
             );
           }
           if ((e.type === 'tackle' || e.type === 'interception') && layers.defense) {
             return (
               <g key={e.id} onMouseMove={(m) => show(m, describe(e))}>
-                <circle cx={e.x} cy={e.y} r={2} fill="transparent" />
+                <circle cx={e.x} cy={e.y} r={2 * z} fill="transparent" />
                 <path
-                  d={`M ${e.x - 0.9} ${e.y - 0.9} L ${e.x + 0.9} ${e.y + 0.9} M ${e.x + 0.9} ${e.y - 0.9} L ${e.x - 0.9} ${e.y + 0.9}`}
-                  stroke={defColor} strokeWidth={0.45} opacity={e.success ? 1 : 0.45}
+                  d={`M ${e.x - 0.9 * z} ${e.y - 0.9 * z} L ${e.x + 0.9 * z} ${e.y + 0.9 * z} M ${e.x + 0.9 * z} ${e.y - 0.9 * z} L ${e.x - 0.9 * z} ${e.y + 0.9 * z}`}
+                  stroke={defColor} strokeWidth={0.45 * z} opacity={e.success ? 1 : 0.45}
                 />
               </g>
             );
           }
           return null;
         })}
-      </Pitch>
+      </Field>
       {el}
       <Legend
         items={[

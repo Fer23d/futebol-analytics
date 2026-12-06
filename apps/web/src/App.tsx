@@ -112,7 +112,7 @@ export function App() {
             <View />
           </main>
           <footer className="foot no-print muted small">
-            Dados simulados (seed {match.seed}) · {match.events.length} eventos · 22 atletas × {match.duration} amostras por fonte
+            Dados simulados (seed {match.seed}) · {match.events.length} eventos · {match.players.length} atletas × {match.duration} amostras por fonte
           </footer>
         </div>
       </AppContext.Provider>

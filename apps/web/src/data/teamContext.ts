@@ -18,9 +18,12 @@ export function useTeams(): TeamStore {
  * (11 × 11); futsal e society ainda não geram partida.
  */
 export function teamToSimOptions(t: TeamData | null): SimulateOptions {
-  if (!t || !t.useInMatch || t.modality !== 'campo' || !t.lineup.some(Boolean)) return {};
+  if (!t) return {};
+  // a partida simulada é sempre da modalidade do time ativo
+  if (!t.useInMatch || !t.lineup.some(Boolean)) return t.modality === 'campo' ? {} : { modality: t.modality };
   const byId = new Map(t.athletes.map((a) => [a.id, a]));
   return {
+    ...(t.modality === 'campo' ? {} : { modality: t.modality }),
     home: {
       name: t.name || 'Meu Time',
       short: t.short || 'MEU',

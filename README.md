@@ -19,7 +19,7 @@ npm run build
 
 | Aba | O que mostra |
 |---|---|
-| **Time** | Cadastro de times por **modalidade** (campo 11, society 7, futsal 5) com as regras de cada uma. **Prancheta tática interativa**: arraste os jogadores, solte um sobre o outro para trocar, use os esquemas pré-definidos (7 de campo, 4 de society, 4 de futsal) e grave os seus. Banco de reservas no limite da regra |
+| **Time** | Cadastro de times por **modalidade** (campo 11, society 7, futsal 5) com as regras de cada uma. **Prancheta tática interativa**: arraste os jogadores, solte um sobre o outro para trocar, use os esquemas pré-definidos (7 de campo, 4 de society, 4 de futsal) e grave os seus. Banco de reservas no limite da regra. A partida simulada segue a modalidade do time ativo (quadra, duração e ritmo próprios) |
 | **Elenco** | Cadastro de atletas do time ativo (validação, FC máx. estimada, zonas de FC, consentimento LGPD, responsável para menores). Salvo só no navegador, com exportar/importar |
 | **Partida** | Replay 2D animado dos 22 atletas e da bola, com linha do tempo clicável (finalizações e gols), velocidade de 1× a 60×, rastro e painel ao vivo do atleta (velocidade, FC, distância) |
 | **Jogador** | 12 KPIs comparados com a média da posição, mapa de calor, mapa de ações (passes, finalizações, desarmes), distância por bloco, velocidade, FC e zonas de FC |

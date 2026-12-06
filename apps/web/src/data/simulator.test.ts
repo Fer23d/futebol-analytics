@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MODALITIES } from '../domain/modality';
 import { simulateMatch } from './simulator';
 import { computeMetrics } from './metrics';
 import { videoCoverage } from './sources';
@@ -52,5 +53,57 @@ describe('simulador', () => {
     const fusion = computeMetrics(match, p, 'fusion', full).distance;
     expect(Math.abs(fusion - real)).toBeLessThan(Math.abs(video - real));
     expect(videoCoverage(match, p.id)).toBeGreaterThan(0.8);
+  });
+});
+
+describe.each([
+  // [modalidade, km mín, km máx, finalizações mín/máx por time, passes mín]
+  ['society', 3.2, 7, 4, 30, 150],
+  ['futsal', 3.2, 6.2, 6, 45, 150],
+] as const)('simulador — %s', (modality, kmMin, kmMax, shotsMin, shotsMax, passesMin) => {
+  const m = simulateMatch(7, { modality });
+  const all = { from: 0, to: m.duration };
+
+  it('usa as dimensões, a duração e o nº de atletas da modalidade', () => {
+    expect(m.modality).toBe(modality);
+    expect(m.players.filter((p) => p.team === 'home')).toHaveLength(MODALITIES[modality].players);
+    expect(m.players.filter((p) => p.team === 'away')).toHaveLength(MODALITIES[modality].players);
+    expect(m.length).toBe(MODALITIES[modality].length);
+    for (const p of m.players) {
+      const tr = m.tracks[p.id];
+      expect(Math.max(...tr.trueX)).toBeLessThanOrEqual(m.length);
+      expect(Math.min(...tr.trueY)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...tr.trueY)).toBeLessThanOrEqual(m.width);
+    }
+  });
+
+  it('gera volumes físicos plausíveis', () => {
+    const rows = m.players.map((p) => {
+      const x = computeMetrics(m, p, 'fusion', all);
+      return { id: p.id, role: p.role, km: +(x.distance / 1000).toFixed(2), vmax: +x.maxSpeedKmh.toFixed(1), sprints: x.sprints, acc: x.accels, hr: Math.round(x.physio!.hrAvg) };
+    });
+    console.table(rows);
+    for (const r of rows.filter((r) => r.role !== 'GOL')) {
+      expect(r.km).toBeGreaterThan(kmMin);
+      expect(r.km).toBeLessThan(kmMax);
+      expect(r.vmax).toBeGreaterThan(20);
+      expect(r.vmax).toBeLessThan(34);
+    }
+  });
+
+  it('gera eventos plausíveis', () => {
+    const summary = (['home', 'away'] as const).map((team) => ({
+      team,
+      passes: m.events.filter((e) => e.type === 'pass' && e.team === team).length,
+      shots: m.events.filter((e) => e.type === 'shot' && e.team === team).length,
+      goals: m.events.filter((e) => e.type === 'shot' && e.goal && e.team === team).length,
+    }));
+    console.table(summary);
+    for (const s of summary) {
+      expect(s.passes).toBeGreaterThan(passesMin);
+      expect(s.shots).toBeGreaterThanOrEqual(shotsMin);
+      expect(s.shots).toBeLessThanOrEqual(shotsMax);
+      expect(s.goals).toBeLessThan(12);
+    }
   });
 });

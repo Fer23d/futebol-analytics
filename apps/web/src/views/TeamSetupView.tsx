@@ -1,3 +1,4 @@
+import { SIM_CONFIG } from '../data/simulator';
 import { useRef, useState } from 'react';
 import { TacticsBoard } from '../components/TacticsBoard';
 import { Card } from '../components/ui';
@@ -391,22 +392,15 @@ export function TeamSetupView() {
           </Card>
 
           <Card title="Usar na partida">
-            {team.modality === 'campo' ? (
-              <>
-                <label className={`switch ${team.useInMatch ? 'on' : ''}`}>
-                  <input type="checkbox" checked={team.useInMatch} disabled={!starters} onChange={(e) => store.setUseInMatch(e.target.checked)} />
-                  <span className="knob" aria-hidden />
-                  Usar este time e esquema na partida simulada
-                </label>
-                <p className="muted small">
-                  O replay e os relatórios passam a usar seus atletas <b>e o desenho da prancheta</b>. Vagas livres ficam com jogadores simulados.
-                </p>
-              </>
-            ) : (
-              <p className="muted small">
-                A simulação de partida ainda é só de futebol de campo (11 × 11). Para {spec.label.toLowerCase()}, a prancheta, o elenco e o banco já funcionam; a partida e os relatórios dessa modalidade são o próximo passo.
-              </p>
-            )}
+            <label className={`switch ${team.useInMatch ? 'on' : ''}`}>
+              <input type="checkbox" checked={team.useInMatch} disabled={!starters} onChange={(e) => store.setUseInMatch(e.target.checked)} />
+              <span className="knob" aria-hidden />
+              Usar este time e esquema na partida simulada
+            </label>
+            <p className="muted small">
+              A partida simulada é sempre de <b>{spec.label.toLowerCase()}</b> ({spec.players} × {spec.players}, {spec.length} × {spec.width} m, {SIM_CONFIG[team.modality].duration / 120} + {SIM_CONFIG[team.modality].duration / 120} min). Ligado, o replay e os
+              relatórios usam seus atletas <b>e o desenho da prancheta</b>; vagas livres ficam com jogadores simulados.
+            </p>
           </Card>
         </div>
       </div>

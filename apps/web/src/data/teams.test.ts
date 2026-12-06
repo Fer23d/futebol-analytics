@@ -88,7 +88,7 @@ describe('time', () => {
 });
 
 describe('time na partida', () => {
-  it('usa atletas e o desenho da prancheta (só campo)', () => {
+  it('campo: usa atletas e o desenho da prancheta', () => {
     const t = exampleTeam('campo');
     const opts = teamToSimOptions(t);
     expect(opts.home?.slots).toHaveLength(11);
@@ -99,8 +99,20 @@ describe('time na partida', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('futsal e society ainda não geram partida', () => {
-    expect(teamToSimOptions({ ...exampleTeam('futsal'), useInMatch: true })).toEqual({});
+  it.each(['futsal', 'society'] as const)('%s: usa atletas e prancheta numa partida da modalidade', (m) => {
+    const t = { ...exampleTeam(m), useInMatch: true };
+    const opts = teamToSimOptions(t);
+    expect(opts.modality).toBe(m);
+    const match = simulateMatch(7, opts);
+    expect(match.modality).toBe(m);
+    const home = match.players.filter((p) => p.team === 'home');
+    expect(home).toHaveLength(MODALITIES[m].players);
+    expect(home.map((p) => p.name)).toContain(t.athletes.find((a) => a.id === t.lineup[1])!.nickname || t.athletes.find((a) => a.id === t.lineup[1])!.name);
+  });
+
+  it('sem "usar na partida", a partida ainda segue a modalidade do time ativo', () => {
+    expect(teamToSimOptions({ ...exampleTeam('futsal'), useInMatch: false })).toEqual({ modality: 'futsal' });
+    expect(teamToSimOptions({ ...exampleTeam('campo'), useInMatch: false })).toEqual({});
   });
 
   it('um esquema diferente muda o posicionamento médio', () => {
@@ -123,5 +135,13 @@ describe('esquemas incomuns', () => {
     const t = exampleTeam('campo');
     const slots = t.formation.slots.map((s) => (s.role === 'ATA' ? { ...s, x: 0.45, role: 'MEI' as const } : s));
     expect(() => simulateMatch(7, teamToSimOptions({ ...t, formation: { ...t.formation, slots } }))).not.toThrow();
+  });
+
+  it('esquema com nº de vagas de outra modalidade cai no esquema padrão sem quebrar', () => {
+    const campo = teamToSimOptions(exampleTeam('campo'));
+    for (const m of ['futsal', 'society'] as const) {
+      const match = simulateMatch(7, { ...campo, modality: m });
+      expect(match.players.filter((p) => p.team === 'home')).toHaveLength(MODALITIES[m].players);
+    }
   });
 });

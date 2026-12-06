@@ -1,7 +1,8 @@
 /**
  * Simulador de partida.
  *
- * Gera uma partida de 90 min fisicamente plausível (posições, velocidades, FC, eventos)
+ * Gera uma partida fisicamente plausível (posições, velocidades, FC, eventos) de futebol de
+ * campo, society ou futsal — dimensões, duração e ritmo mudam com a modalidade —
  * e, a partir dela, as leituras que cada FONTE real produziria — com seus defeitos:
  *   - Vídeo: posição precisa, mas some quando o atleta é encoberto ou sai do quadro.
  *   - Sensor: sempre presente, velocidade precisa (Doppler), posição com viés lento (~0,4 m),
@@ -9,12 +10,46 @@
  *
  * Determinístico pela `seed`: a mesma seed gera sempre a mesma partida.
  */
+import { MODALITIES, PRESETS, boardToSim, type Modality } from '../domain/modality';
 import type { Match, MatchEvent, Player, PlayerTrack, Role, TeamSide } from '../domain/types';
 
+/** Dimensões do futebol de campo (padrão). Outras modalidades: `match.length`/`match.width`. */
 export const PITCH_L = 105;
 export const PITCH_W = 68;
-const DURATION = 90 * 60;
-const HALF = 45 * 60;
+
+/** Parâmetros que mudam com a modalidade. */
+interface SimConfig {
+  /** duração (s) e fim do 1º tempo */
+  duration: number;
+  half: number;
+  /** multiplicador da frequência de corridas de alta intensidade */
+  runMul: number;
+  /** intervalo entre passes: mínimo + aleatório (s) */
+  passMin: number;
+  passSpread: number;
+  /** encurta os períodos de deslocamento (quadra menor = reposicionamento mais rápido) */
+  wanderPer: number;
+  /** ganho de resposta ao alvo por segundo (quadra menor = reações mais rápidas) */
+  response: number;
+  /** amplitude mínima do deslocamento livre (fração do campo de 105 m) */
+  wanderMin: number;
+  /** zona de finalização: distância máx. da linha de fundo (m) e meia largura (fração) */
+  shotDist: number;
+  shotWidth: number;
+  /** chance por segundo de finalizar quando em zona de chute */
+  shotProb: number;
+  /** meia largura do gol (m) */
+  goalHalf: number;
+}
+
+export const SIM_CONFIG: Record<Modality, SimConfig> = {
+  // 2 × 45 min
+  campo: { duration: 90 * 60, half: 45 * 60, runMul: 1, wanderPer: 1, response: 0.22, wanderMin: 1, shotDist: 23, shotWidth: 20 / 68, passMin: 2, passSpread: 5, shotProb: 0.035, goalHalf: 3.66 },
+  // 2 × 25 min (formato mais comum em ligas de society)
+  society: { duration: 50 * 60, half: 25 * 60, runMul: 1.6, wanderPer: 0.42, response: 0.4, wanderMin: 0.7, shotDist: 15, shotWidth: 0.36, passMin: 1.6, passSpread: 3.6, shotProb: 0.07, goalHalf: 2.5 },
+  // 2 × 20 min cronometrados
+  futsal: { duration: 40 * 60, half: 20 * 60, runMul: 2.2, wanderPer: 0.33, response: 0.45, wanderMin: 0.75, shotDist: 12, shotWidth: 0.38, passMin: 1.2, passSpread: 2.6, shotProb: 0.1, goalHalf: 1.5 },
+};
 
 // ---------------------------------------------------------------- aleatoriedade
 
@@ -84,6 +119,8 @@ export interface LineupOverride {
 }
 
 export interface SimulateOptions {
+  /** modalidade da partida (padrão: campo) */
+  modality?: Modality;
   home?: {
     name: string;
     short: string;
@@ -93,7 +130,19 @@ export interface SimulateOptions {
   };
 }
 
-const DEFAULT_NUMBERS = [1, 2, 3, 4, 6, 5, 8, 10, 7, 11, 9];
+const DEFAULT_NUMBERS: Record<Modality, number[]> = {
+  campo: [1, 2, 3, 4, 6, 5, 8, 10, 7, 11, 9],
+  society: [1, 2, 3, 6, 5, 8, 9],
+  futsal: [1, 4, 7, 8, 9],
+};
+
+/** Esquemas padrão dos dois times em cada modalidade (casa, visitante). */
+function defaultSlots(m: Modality, side: TeamSide): Slot[] {
+  if (m === 'campo') return side === 'home' ? HOME_433 : AWAY_442;
+  const name = m === 'society' ? (side === 'home' ? '2-3-1' : '3-2-1') : side === 'home' ? '1-2-1 (losango)' : '2-2 (quadrado)';
+  const f = PRESETS[m].find((x) => x.name === name)!;
+  return f.slots.map((sl, i) => ({ role: sl.role, number: DEFAULT_NUMBERS[m][i], ...boardToSim(sl) }));
+}
 
 const FIRST = [
   'Lucas', 'Gabriel', 'Rafael', 'Mateus', 'Pedro', 'Thiago', 'Bruno', 'Felipe', 'Gustavo', 'Vitor',
@@ -139,23 +188,32 @@ interface Sim {
   hr: number;
 }
 
-/** converte coordenada de ataque (time sempre atacando para a direita) para coordenada real */
-function fromAtt(side: TeamSide, x: number, y: number): [number, number] {
-  return side === 'home' ? [x, y] : [PITCH_L - x, PITCH_W - y];
-}
-const toAtt = fromAtt; // a transformação é a própria inversa
-
-function xgModel(xAtt: number, yAtt: number) {
-  const dx = PITCH_L - xAtt;
-  const dy = yAtt - PITCH_W / 2;
-  const d = Math.hypot(dx, dy);
-  const half = 3.66;
-  const angle = Math.atan2(2 * half * dx, dx * dx + dy * dy - half * half);
-  const z = -1.9 + 1.5 * Math.max(angle, 0) - 0.1 * d;
-  return 1 / (1 + Math.exp(-z));
-}
-
 export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
+  const modality: Modality = opts.modality ?? 'campo';
+  const spec = MODALITIES[modality];
+  const cfg = SIM_CONFIG[modality];
+  const L = spec.length;
+  const W = spec.width;
+  /** escala espacial em relação ao campo de 105 m (deslocamentos, offsets) */
+  const k = L / PITCH_L;
+  const kWander = Math.max(k, cfg.wanderMin);
+  const nPlayers = spec.players;
+
+  /** coordenada de ataque (time sempre atacando para a direita) ⇄ coordenada real */
+  const fromAtt = (side: TeamSide, x: number, y: number): [number, number] => (side === 'home' ? [x, y] : [L - x, W - y]);
+  const toAtt = fromAtt; // a transformação é a própria inversa
+
+  const xgModel = (xAtt: number, yAtt: number) => {
+    const dx = L - xAtt;
+    const dy = yAtt - W / 2;
+    const d = Math.hypot(dx, dy);
+    const half = cfg.goalHalf;
+    const angle = Math.atan2(2 * half * dx, dx * dx + dy * dy - half * half);
+    // distância relativa ao tamanho do campo: um chute de 10 m no futsal equivale a ~25 m no campo
+    const z = -1.9 + 1.5 * Math.max(angle, 0) * Math.sqrt(3.66 / half) - 0.1 * (d / Math.max(k, 0.55));
+    return 1 / (1 + Math.exp(-z));
+  };
+
   const rng = mulberry32(seed);
   const usedNames = new Set<string>();
   const makeName = () => {
@@ -174,11 +232,11 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
   for (const [side, slots] of [
     [
       'home',
-      opts.home?.slots?.length === 11
-        ? opts.home.slots.map((sl, i) => ({ ...sl, number: DEFAULT_NUMBERS[i] }))
-        : HOME_433,
+      opts.home?.slots?.length === nPlayers
+        ? opts.home.slots.map((sl, i) => ({ ...sl, number: DEFAULT_NUMBERS[modality][i] }))
+        : defaultSlots(modality, 'home'),
     ],
-    ['away', AWAY_442],
+    ['away', defaultSlots(modality, 'away')],
   ] as const) {
     for (const [slotIdx, slot] of slots.entries()) {
       const age = 19 + Math.floor(rng() * 14);
@@ -208,7 +266,7 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
         p.number = n;
       }
       if (side === 'home') takenHome.add(p.number);
-      const [x, y] = fromAtt(side, slot.ax * PITCH_L, slot.ay * PITCH_W);
+      const [x, y] = fromAtt(side, slot.ax * L, slot.ay * W);
       sims.push({
         p,
         slot,
@@ -222,9 +280,9 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
         runLeft: 0,
         runV: 0,
         wander: [
-          { amp: 3 + rng() * 2, per: 90 + rng() * 90 },
-          { amp: 1.8 + rng() * 1.2, per: 30 + rng() * 30 },
-          { amp: 0.8 + rng() * 0.8, per: 9 + rng() * 9 },
+          { amp: (3 + rng() * 2) * kWander, per: (90 + rng() * 90) * cfg.wanderPer },
+          { amp: (1.8 + rng() * 1.2) * kWander, per: (30 + rng() * 30) * cfg.wanderPer },
+          { amp: (0.8 + rng() * 0.8) * Math.max(kWander, 0.7), per: (9 + rng() * 9) * Math.max(cfg.wanderPer, 0.6) },
         ].map((w) => ({ ...w, phX: rng() * 6.28, phY: rng() * 6.28 })),
         hr: p.hrRest + 30,
       });
@@ -236,7 +294,7 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
   const teamOf = (side: TeamSide) => (side === 'home' ? homeSims : awaySims);
   const other = (side: TeamSide): TeamSide => (side === 'home' ? 'away' : 'home');
 
-  const N = DURATION;
+  const N = cfg.duration;
   const raw = new Map<string, { x: Float32Array; y: Float32Array; s: Float32Array; a: Float32Array; hr: Float32Array }>();
   for (const s of sims) {
     raw.set(s.p.id, {
@@ -268,13 +326,13 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
 
   const resetKickoff = (side: TeamSide) => {
     holder = findRole(side, 'ATA');
-    holder.x = PITCH_L / 2;
-    holder.y = PITCH_W / 2;
+    holder.x = L / 2;
+    holder.y = W / 2;
     passTimer = 1.5;
   };
 
   for (let t = 0; t < N; t++) {
-    if (t === HALF) resetKickoff('away');
+    if (t === cfg.half) resetKickoff('away');
     const fatigue = 1 - 0.09 * (t / N);
     const possession = holder.p.team;
     const bx = holder.x;
@@ -296,30 +354,31 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
       let X: number;
       let Y: number;
       if (s.p.role === 'GOL') {
-        X = clamp(s.slot.ax * PITCH_L + (bAx - PITCH_L / 2) * 0.12, 1.5, 18);
-        Y = PITCH_W / 2 + (bAy - PITCH_W / 2) * 0.22;
+        X = clamp(s.slot.ax * L + (bAx - L / 2) * 0.12, 1.5 * k, 18 * k);
+        Y = W / 2 + (bAy - W / 2) * 0.22;
       } else if (pressers.has(s)) {
         X = bAx - 1.5;
         Y = bAy;
       } else {
-        const shiftX = (bAx - PITCH_L / 2) * 0.4 + (inPoss ? 8 : -5);
-        X = s.slot.ax * PITCH_L + shiftX;
-        Y = s.slot.ay * PITCH_W;
+        const shiftX = (bAx - L / 2) * 0.4 + (inPoss ? 8 : -5) * k;
+        X = s.slot.ax * L + shiftX;
+        Y = s.slot.ay * W;
         Y += (bAy - Y) * 0.2;
-        Y = PITCH_W / 2 + (Y - PITCH_W / 2) * (inPoss ? 1.08 : 0.84);
+        Y = W / 2 + (Y - W / 2) * (inPoss ? 1.08 : 0.84);
         for (const w of s.wander) {
           X += w.amp * fatigue * Math.sin((2 * Math.PI * t) / w.per + w.phX);
           Y += w.amp * fatigue * Math.sin((2 * Math.PI * t) / (w.per * 1.13) + w.phY);
         }
-        if (s === holder) X += 5; // conduz para frente
+        if (s === holder) X += 5 * k; // conduz para frente
       }
 
       // corridas de alta intensidade (desmarques, recomposição)
-      if (s.runLeft <= 0 && s !== holder && rng() < RUN_RATE[s.p.role] * fatigue) {
+      if (s.runLeft <= 0 && s !== holder && rng() < RUN_RATE[s.p.role] * cfg.runMul * fatigue) {
         s.runLeft = 3 + Math.floor(rng() * 3);
         s.runV = (7.3 + rng() * 2) * fatigue;
-        const dx = inPoss ? 15 + rng() * 15 : -(10 + rng() * 15);
-        const dy = inPoss ? gauss(rng) * 9 : (bAy - Y) * 0.5;
+        const kRun = Math.max(k, 0.5);
+        const dx = (inPoss ? 15 + rng() * 15 : -(10 + rng() * 15)) * kRun;
+        const dy = inPoss ? gauss(rng) * 9 * kRun : (bAy - Y) * 0.5;
         const [ox, oy] = side === 'home' ? [dx, dy] : [-dx, -dy];
         s.runOffX = ox;
         s.runOffY = oy;
@@ -327,13 +386,13 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
       let [tx, ty] = fromAtt(side, X, Y);
       tx += s.runOffX;
       ty += s.runOffY;
-      tx = clamp(tx, 0.5, PITCH_L - 0.5);
-      ty = clamp(ty, 0.5, PITCH_W - 0.5);
+      tx = clamp(tx, 0.5, L - 0.5);
+      ty = clamp(ty, 0.5, W - 0.5);
 
       const running = s.runLeft > 0;
       const vmax = running ? s.runV : (pressers.has(s) ? 5.5 : 4.6) * fatigue;
-      let dvx = (tx - s.x) * 0.22;
-      let dvy = (ty - s.y) * 0.22;
+      let dvx = (tx - s.x) * cfg.response;
+      let dvy = (ty - s.y) * cfg.response;
       const dm = Math.hypot(dvx, dvy);
       if (running && dm > 0.5) {
         dvx = (dvx / dm) * vmax;
@@ -355,8 +414,8 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
       s.vy += ay;
       const prevSpeed = s.speed;
       s.speed = Math.hypot(s.vx, s.vy);
-      s.x = clamp(s.x + s.vx, 0, PITCH_L);
-      s.y = clamp(s.y + s.vy, 0, PITCH_W);
+      s.x = clamp(s.x + s.vx, 0, L);
+      s.y = clamp(s.y + s.vy, 0, W);
 
       if (s.runLeft > 0) {
         s.runLeft--;
@@ -389,10 +448,10 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
 
     // finalização
     const canShoot = holder.p.role !== 'GOL' && holder.p.role !== 'ZAG';
-    if (canShoot && hAx > 82 && Math.abs(hAy - PITCH_W / 2) < 20 && rng() < 0.035) {
+    if (canShoot && hAx > L - cfg.shotDist && Math.abs(hAy - W / 2) < W * cfg.shotWidth && rng() < cfg.shotProb) {
       const xg = xgModel(hAx, hAy);
       const goal = rng() < xg;
-      const [gx, gy] = fromAtt(side, PITCH_L, PITCH_W / 2 + gauss(rng) * 2.5);
+      const [gx, gy] = fromAtt(side, L, W / 2 + gauss(rng) * 2.5 * (cfg.goalHalf / 3.66));
       events.push({
         id: evId++, t, type: 'shot', playerId: holder.p.id, team: side,
         x: holder.x, y: holder.y, toX: gx, toY: gy, success: goal, xg, goal,
@@ -426,8 +485,8 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
       const weights = mates.map((m) => {
         const [mAx] = toAtt(side, m.x, m.y);
         const d = Math.hypot(m.x - holder.x, m.y - holder.y);
-        const fwd = clamp((mAx - hAx) / 30, -0.6, 1);
-        return Math.exp(-d / 22) * (1 + fwd) * (m.p.role === 'GOL' ? 0.25 : 1);
+        const fwd = clamp((mAx - hAx) / (30 * k), -0.6, 1);
+        return Math.exp(-d / (22 * Math.max(k, 0.4))) * (1 + fwd) * (m.p.role === 'GOL' ? 0.25 : 1);
       });
       const total = weights.reduce((a, b) => a + b, 0);
       let pick = rng() * total;
@@ -441,9 +500,9 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
       }
       const dist = Math.hypot(target.x - holder.x, target.y - holder.y);
       const [tAx] = toAtt(side, target.x, target.y);
-      const fwd = clamp((tAx - hAx) / 30, 0, 1);
+      const fwd = clamp((tAx - hAx) / (30 * k), 0, 1);
       const pressure = nearestOpp && nearestOpp.d < 3 ? 0.08 : 0;
-      const pOk = clamp(0.95 - 0.0055 * dist - 0.07 * fwd - pressure, 0.4, 0.97);
+      const pOk = clamp(0.95 - (0.0055 / Math.max(k, 0.4)) * dist - 0.07 * fwd - pressure, 0.4, 0.97);
       const ok = rng() < pOk;
       events.push({
         id: evId++, t, type: 'pass', playerId: holder.p.id, team: side,
@@ -461,7 +520,7 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
         });
         holder = interceptor;
       }
-      passTimer = 2 + rng() * 5;
+      passTimer = cfg.passMin + rng() * cfg.passSpread;
     }
   }
 
@@ -522,8 +581,11 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
     seed,
     date: date.toISOString(),
     venue: 'Estádio Municipal (simulado)',
+    modality,
+    length: L,
+    width: W,
     duration: N,
-    halfTime: HALF,
+    halfTime: cfg.half,
     teams: {
       home: { side: 'home', name: opts.home?.name ?? 'Atlético Serrano', short: opts.home?.short ?? 'ATS' },
       away: { side: 'away', name: 'União Litoral', short: 'UNL' },

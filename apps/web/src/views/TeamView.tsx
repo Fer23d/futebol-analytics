@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Pitch } from '../components/Pitch';
+import { Field } from '../components/Field';
 import { Card, FilterBar, Legend, Segmented } from '../components/ui';
 import { ROLE_LABEL, type TeamSide } from '../domain/types';
 import { averagePosition, fmt, type PlayerMetrics } from '../data/metrics';
@@ -152,11 +152,11 @@ export function TeamView() {
 
         <Card title="Posicionamento médio" subtitle="Posição média de cada atleta no período — mostra o desenho tático real">
           <div className="map-wrap">
-            <Pitch>
+            <Field modality={match.modality}>
               {positions
                 .filter((x) => filter === 'all' || x.p.team === filter)
                 .map(({ p, x, y }) => (
-                  <g key={p.id} transform={`translate(${x} ${y})`} className="dot" onClick={() => setPlayerId(p.id)}>
+                  <g key={p.id} transform={`translate(${x} ${y}) scale(${match.length / 105})`} className="dot" onClick={() => setPlayerId(p.id)}>
                     <title>{`${p.number} · ${p.name} (${ROLE_LABEL[p.role]})`}</title>
                     <circle r={2.2} fill={teamColor(theme, p.team)} stroke="var(--pitch-bg)" strokeWidth={0.3} />
                     <text y={0.75} textAnchor="middle" className="dot-num big">
@@ -164,7 +164,7 @@ export function TeamView() {
                     </text>
                   </g>
                 ))}
-            </Pitch>
+            </Field>
           </div>
         </Card>
       </div>

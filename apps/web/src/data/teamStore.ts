@@ -60,7 +60,7 @@ export function normalizeTeam(t: TeamData): TeamData {
     lineup,
     bench,
     customFormations: (t.customFormations ?? []).filter((f) => f.modality === spec.id && f.slots.length === spec.players),
-    useInMatch: !!t.useInMatch && spec.id === 'campo',
+    useInMatch: !!t.useInMatch,
   };
 }
 
