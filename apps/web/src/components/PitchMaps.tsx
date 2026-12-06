@@ -156,7 +156,7 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
   const theme = useViz();
   const [mode, setMode] = useState<HeatMode>('smooth');
   const [phase, setPhase] = useState<HeatPhase>('all');
-  const [showCore, setShowCore] = useState(true);
+  const [showCore, setShowCore] = useState(false);
   const [busy, setBusy] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
   const { show, hide, el } = useTip();
@@ -250,7 +250,7 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
 
   return (
     <div className="map-wrap">
-      <div className="heat-controls no-print">
+      <div className="heat-toolbar no-print">
         <Segmented<HeatMode>
           label="Tipo de mapa de calor"
           value={mode}
@@ -261,26 +261,26 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
             { value: 'role', label: MODE_LABEL.role, title: `Onde fica mais (vermelho) ou menos (azul) que os outros de função ${roleName}` },
           ]}
         />
-        <Segmented<HeatPhase>
-          label="Fase do jogo"
-          value={phase}
-          onChange={setPhase}
-          options={[
-            { value: 'all', label: PHASE_LABEL.all },
-            { value: 'attack', label: PHASE_LABEL.attack, title: 'Só os segundos em que o time do atleta tinha a bola' },
-            { value: 'defense', label: PHASE_LABEL.defense, title: 'Só os segundos em que o adversário tinha a bola' },
-          ]}
-        />
-      </div>
-      <div className="heat-controls no-print">
-        <label className="check">
-          <input type="checkbox" checked={showCore} onChange={(e) => setShowCore(e.target.checked)} />
-          Área de atuação
-        </label>
-        <span className="muted small heat-dir">atacando para a direita →</span>
-        <button className="btn small" onClick={exportPng} disabled={busy || empty}>
-          {busy ? 'Gerando…' : '⤓ Baixar PNG'}
-        </button>
+        <select className="heat-select" aria-label="Fase do jogo" value={phase} onChange={(e) => setPhase(e.target.value as HeatPhase)}>
+          <option value="all">{PHASE_LABEL.all}</option>
+          <option value="attack">{PHASE_LABEL.attack}</option>
+          <option value="defense">{PHASE_LABEL.defense}</option>
+        </select>
+        <span className="heat-tools">
+          {mode !== 'role' && (
+            <button
+              className={`icon-btn ${showCore ? 'on' : ''}`}
+              aria-pressed={showCore}
+              onClick={() => setShowCore((v) => !v)}
+              title="Mostrar a área de atuação (onde o atleta passou 50% e 80% do tempo)"
+            >
+              ◎
+            </button>
+          )}
+          <button className="icon-btn" onClick={exportPng} disabled={busy || empty} title="Baixar o mapa como imagem PNG" aria-label="Baixar PNG">
+            {busy ? '…' : '⤓'}
+          </button>
+        </span>
       </div>
 
       <Field ref={svgRef} modality={match.modality} onMouseMove={onMove} onMouseLeave={hide} aria-label={`Mapa de calor de ${player.name}`}>
@@ -326,6 +326,9 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
             <circle r={0.45} fill="var(--text)" />
           </g>
         )}
+        <text x={L / 2} y={W + 1.6 * z} className="pitch-note" textAnchor="middle" style={{ fontSize: 1.6 * z }}>
+          ataca →
+        </text>
         {(empty || noPeers) && (
           <text x={L / 2} y={W / 2} textAnchor="middle" className="zone-label" style={{ fontSize: 2.6 * z, strokeWidth: 0.6 * z }}>
             {empty ? 'Sem dados nesta fase do jogo' : `Nenhum outro atleta de função ${roleName} na partida`}
@@ -373,23 +376,20 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
         )}
       </div>
 
-      {!empty && (
-        <div className="heat-stats">
-          <div>
-            <span className="muted small">Tempo considerado</span>
-            <b>{num(minutes, 1)} min</b>
-          </div>
-          <div title="Menor área que concentra metade do tempo do atleta">
-            <span className="muted small">Área de atuação (50%)</span>
-            <b>{num(core.c50.areaM2)} m²</b>
-            <span className="muted small">{pct(core.c50.fieldShare)} do campo</span>
-          </div>
-          <div title="Menor área que concentra 80% do tempo do atleta">
-            <span className="muted small">Área ampla (80%)</span>
-            <b>{num(core.c80.areaM2)} m²</b>
-            <span className="muted small">{pct(core.c80.fieldShare)} do campo</span>
-          </div>
-        </div>
+      {!empty && (phase !== 'all' || (showCore && mode !== 'role')) && (
+        <p className="heat-note">
+          {phase !== 'all' && (
+            <>
+              {PHASE_LABEL[phase]}: {num(minutes, 1)} min considerados.{' '}
+            </>
+          )}
+          {showCore && mode !== 'role' && (
+            <>
+              Metade do tempo em <b>{num(core.c50.areaM2)} m²</b> ({pct(core.c50.fieldShare)} do campo) · 80% em{' '}
+              <b>{num(core.c80.areaM2)} m²</b> ({pct(core.c80.fieldShare)}).
+            </>
+          )}
+        </p>
       )}
 
       <div className="heat-split">
