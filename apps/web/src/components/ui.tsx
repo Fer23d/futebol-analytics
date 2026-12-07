@@ -9,7 +9,7 @@ export function Segmented<T extends string>({
   label,
 }: {
   value: T;
-  options: { value: T; label: string; title?: string }[];
+  options: { value: T; label: string; title?: string; disabled?: boolean }[];
   onChange: (v: T) => void;
   label: string;
 }) {
@@ -22,6 +22,7 @@ export function Segmented<T extends string>({
           aria-checked={o.value === value}
           className={o.value === value ? 'active' : ''}
           title={o.title}
+          disabled={o.disabled}
           onClick={() => onChange(o.value)}
         >
           {o.label}
@@ -86,11 +87,15 @@ export function FilterBar({ player = true, period = true }: { player?: boolean; 
         label="Fonte de dados"
         value={app.source}
         onChange={app.setSource}
-        options={(['fusion', 'sensor', 'video'] as DataSource[]).map((s) => ({
-          value: s,
-          label: SOURCE_LABEL[s],
-          title: SOURCE_HINT[s],
-        }))}
+        options={(['fusion', 'sensor', 'video'] as DataSource[]).map((s) => {
+          const missing = (s === 'video' && !app.match.sources.video) || (s === 'sensor' && !app.match.sources.sensor);
+          return {
+            value: s,
+            label: SOURCE_LABEL[s],
+            title: missing ? 'Esta partida não tem dados desta fonte' : SOURCE_HINT[s],
+            disabled: missing,
+          };
+        })}
       />
     </div>
   );

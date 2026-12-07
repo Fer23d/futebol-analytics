@@ -155,7 +155,7 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
   const { match } = useApp();
   const theme = useViz();
   const [mode, setMode] = useState<HeatMode>('smooth');
-  const [phase, setPhase] = useState<HeatPhase>('all');
+  const [phaseChoice, setPhase] = useState<HeatPhase>('all');
   const [showCore, setShowCore] = useState(false);
   const [busy, setBusy] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -166,6 +166,7 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
   const more = theme.series[7];
   const less = theme.series[0];
 
+  const phase = match.possessionKnown ? phaseChoice : 'all';
   const density = useMemo(() => heatDensity(match, player.id, source, range, phase), [match, player.id, source, range, phase]);
   const summary = useMemo(() => zoneSummary(match, player.id, source, range, phase), [match, player.id, source, range, phase]);
   const vsRole = useMemo(
@@ -261,7 +262,14 @@ export function Heatmap({ player, source, range }: { player: Player; source: Dat
             { value: 'role', label: MODE_LABEL.role, title: `Onde fica mais (vermelho) ou menos (azul) que os outros de função ${roleName}` },
           ]}
         />
-        <select className="heat-select" aria-label="Fase do jogo" value={phase} onChange={(e) => setPhase(e.target.value as HeatPhase)}>
+        <select
+          className="heat-select"
+          aria-label="Fase do jogo"
+          value={match.possessionKnown ? phase : 'all'}
+          disabled={!match.possessionKnown}
+          title={match.possessionKnown ? undefined : 'Esta partida não tem a posse de bola (precisa da bola no vídeo ou da posse no arquivo)'}
+          onChange={(e) => setPhase(e.target.value as HeatPhase)}
+        >
           <option value="all">{PHASE_LABEL.all}</option>
           <option value="attack">{PHASE_LABEL.attack}</option>
           <option value="defense">{PHASE_LABEL.defense}</option>
@@ -462,6 +470,12 @@ export function EventMap({ player, range }: { player: Player; range: TimeRange }
           </label>
         ))}
       </div>
+      {match.events.length === 0 && (
+        <p className="heat-note">
+          Esta partida não tem eventos (passes, finalizações, desarmes). O rastreamento por vídeo entrega posições;
+          os eventos podem vir anotados no arquivo da partida, em <code>events</code>.
+        </p>
+      )}
       <Field modality={match.modality} onMouseLeave={hide}>
         <defs>
           {[okColor, failColor, shotColor].map((c, i) => (

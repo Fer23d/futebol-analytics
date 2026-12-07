@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { DataSource } from './domain/types';
+import { MatchMenu } from './components/MatchMenu';
+import type { DataSource, Match } from './domain/types';
+import { MatchFileError, parseMatchFile } from './data/matchFile';
+import { formatMatchDate } from './data/metrics';
+import { clearImportedMatch, loadImportedMatch, saveImportedMatch } from './data/matchStorage';
 import { simulateMatch } from './data/simulator';
 import { TeamContext, teamToSimOptions } from './data/teamContext';
 import { useTeamStore } from './data/teamStore';
@@ -46,7 +50,7 @@ export function App() {
   const teamStore = useTeamStore();
   // a partida só é recalculada quando o que o simulador usa muda (não a cada tecla no formulário)
   const simKey = JSON.stringify(teamToSimOptions(teamStore.team));
-  const match = useMemo(() => {
+  const simulated = useMemo(() => {
     try {
       return simulateMatch(seed, JSON.parse(simKey));
     } catch (err) {
@@ -55,8 +59,55 @@ export function App() {
       return simulateMatch(seed);
     }
   }, [seed, simKey]);
+  // partida real importada (vídeo/sensores); quando existe, substitui a simulada em todas as abas
+  const [imported, setImported] = useState<{ match: Match; fileName: string } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const match = imported?.match ?? simulated;
   const [playerId, setPlayerId] = useState('home-10');
   const [source, setSource] = useState<DataSource>('fusion');
+
+  // reabre a última partida importada
+  useEffect(() => {
+    loadImportedMatch()
+      .then((s) => s && setImported({ match: parseMatchFile(JSON.parse(s.text)), fileName: s.fileName }))
+      .catch((err) => console.warn('Partida importada salva não pôde ser reaberta', err));
+  }, []);
+
+  // fonte escolhida que a partida não tem (ex.: só vídeo) → usa a disponível
+  useEffect(() => {
+    if (source === 'sensor' && !match.sources.sensor) setSource(match.sources.video ? 'video' : 'fusion');
+    if (source === 'video' && !match.sources.video) setSource('sensor');
+  }, [match, source]);
+
+  const importFile = async (file: File) => {
+    setLoading(true);
+    try {
+      const text = await file.text();
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        throw new MatchFileError('O arquivo não é um JSON válido.');
+      }
+      const m = parseMatchFile(raw);
+      setImported({ match: m, fileName: file.name });
+      setPlayerId(m.players.find((p) => p.team === 'home' && p.role !== 'GOL')?.id ?? m.players[0].id);
+      setPeriod('all');
+      await saveImportedMatch({ fileName: file.name, text, importedAt: new Date().toISOString() }).catch((err) =>
+        console.warn('Não foi possível guardar a partida no navegador', err),
+      );
+      if (!/#(partida|jogador|equipe|comparar|fontes|relatorio)$/.test(window.location.hash)) window.location.hash = '#partida';
+    } catch (err) {
+      window.alert(err instanceof MatchFileError ? err.message : `Não foi possível importar: ${(err as Error).message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const backToSim = () => {
+    setImported(null);
+    void clearImportedMatch().catch(() => undefined);
+  };
   const [period, setPeriod] = useState<PeriodKey>('all');
   const [mode, setMode] = useState<ThemeMode>(
     () => (localStorage.getItem('theme') as ThemeMode) ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
@@ -88,7 +139,8 @@ export function App() {
               <div>
                 <b>Futebol Analytics</b>
                 <span className="muted small">
-                  {match.teams.home.name} × {match.teams.away.name} · {new Date(match.date).toLocaleDateString('pt-BR')}
+                  {match.kind === 'imported' && <span className="badge-real">partida real</span>}
+                  {match.teams.home.name} × {match.teams.away.name} · {formatMatchDate(match.date)}
                 </span>
               </div>
             </div>
@@ -100,9 +152,12 @@ export function App() {
               ))}
             </nav>
             <div className="actions">
-              <button className="btn" onClick={() => setSeed(Math.floor(Math.random() * 100000))} title="Gera outra partida simulada">
-                ↻ Nova partida
-              </button>
+              <MatchMenu match={match} onImport={importFile} onBackToSim={backToSim} busy={loading} />
+              {match.kind === 'simulated' && (
+                <button className="btn" onClick={() => setSeed(Math.floor(Math.random() * 100000))} title="Gera outra partida simulada">
+                  ↻ Nova partida
+                </button>
+              )}
               <button className="btn" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')} aria-label="Alternar tema">
                 {mode === 'dark' ? '☀' : '☾'}
               </button>
@@ -112,7 +167,9 @@ export function App() {
             <View />
           </main>
           <footer className="foot no-print muted small">
-            Dados simulados (seed {match.seed}) · {match.events.length} eventos · {match.players.length} atletas × {match.duration} amostras por fonte
+            {match.kind === 'imported'
+              ? `Partida importada (${imported?.fileName}) · fontes: ${[match.sources.video && 'vídeo', match.sources.sensor && 'sensor'].filter(Boolean).join(' + ')} · ${match.players.length} atletas · ${match.events.length} eventos`
+              : `Dados simulados (seed ${match.seed}) · ${match.events.length} eventos · ${match.players.length} atletas × ${match.duration} amostras por fonte`}
           </footer>
         </div>
       </AppContext.Provider>

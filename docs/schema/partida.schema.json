@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Arquivo de partida (importação no site)",
+  "description": "Gerado por services/merge/build_match.py e lido por apps/web/src/data/matchFile.ts. Séries em colunas, 1 amostra por segundo desde o apito inicial (sem o intervalo); null = sem dado. Coordenadas em metros, origem no canto superior esquerdo, x ao longo do comprimento; o time da casa SEMPRE ataca para a direita (o script gira o campo no período em que ela atacou para a esquerda).",
+  "type": "object",
+  "required": ["format", "version", "modality", "teams", "players"],
+  "properties": {
+    "format": { "const": "futebol-analytics/partida" },
+    "version": { "const": 1 },
+    "date": { "type": "string", "description": "AAAA-MM-DD" },
+    "venue": { "type": "string" },
+    "modality": { "enum": ["campo", "society", "futsal"] },
+    "length": { "type": "number", "description": "m; padrão da modalidade (105, 50, 40)" },
+    "width": { "type": "number", "description": "m; padrão da modalidade (68, 30, 20)" },
+    "duration": { "type": "integer", "description": "segundos de jogo; padrão = tamanho das séries" },
+    "half_time": { "type": "integer", "description": "segundo em que começa o 2º tempo; padrão = metade" },
+    "teams": {
+      "type": "object",
+      "required": ["home", "away"],
+      "properties": {
+        "home": { "$ref": "#/$defs/team" },
+        "away": { "$ref": "#/$defs/team" }
+      }
+    },
+    "players": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "team"],
+        "properties": {
+          "id": { "type": "string", "description": "único; ex.: home-10" },
+          "name": { "type": "string" },
+          "number": { "type": "integer" },
+          "team": { "enum": ["home", "away"] },
+          "role": { "enum": ["GOL", "ZAG", "LAT", "VOL", "MEI", "PON", "ATA", "FIX", "ALA", "PIV"] },
+          "hr_max": { "type": "number" },
+          "hr_rest": { "type": "number" },
+          "video": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": { "x": { "$ref": "#/$defs/series" }, "y": { "$ref": "#/$defs/series" } }
+          },
+          "sensor": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {
+              "x": { "$ref": "#/$defs/series" },
+              "y": { "$ref": "#/$defs/series" },
+              "speed": { "$ref": "#/$defs/series", "description": "m/s (Doppler do GPS); sem isso, é derivada da posição" },
+              "accel": { "$ref": "#/$defs/series", "description": "m/s² (IMU)" },
+              "hr": { "$ref": "#/$defs/series", "description": "bpm" }
+            }
+          }
+        },
+        "description": "Precisa ter vídeo, sensor ou os dois."
+      }
+    },
+    "ball": {
+      "type": "object",
+      "properties": { "x": { "$ref": "#/$defs/series" }, "y": { "$ref": "#/$defs/series" } },
+      "description": "Opcional. Com a bola, o site estima a posse (filtro com/sem bola do mapa de calor)."
+    },
+    "possession": {
+      "type": "array",
+      "items": { "enum": [0, 1, null] },
+      "description": "Opcional: time com a bola a cada segundo (0 casa, 1 visitante)."
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["t", "type", "player_id", "x", "y", "success"],
+        "properties": {
+          "t": { "type": "integer" },
+          "type": { "enum": ["pass", "shot", "tackle", "interception"] },
+          "player_id": { "type": "string" },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "to_x": { "type": "number" },
+          "to_y": { "type": "number" },
+          "target_id": { "type": "string" },
+          "success": { "type": "boolean" },
+          "xg": { "type": "number" },
+          "goal": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "team": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string" }, "short": { "type": "string" } }
+    },
+    "series": { "type": "array", "items": { "type": ["number", "null"] } }
+  }
+}

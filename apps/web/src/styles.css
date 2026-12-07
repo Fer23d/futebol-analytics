@@ -1347,3 +1347,59 @@ select:focus {
 .heat-note b {
   color: var(--text);
 }
+
+/* ---------------------------------------------------------- menu partida / importação */
+.menu-wrap {
+  position: relative;
+}
+.menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--axis);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.menu-panel p {
+  margin: 0;
+}
+.menu-panel hr {
+  border: 0;
+  border-top: 1px solid var(--grid);
+  margin: 4px 0;
+}
+.menu-title {
+  font-weight: 700;
+}
+.btn.block {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+.badge-real {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  border: 1px solid var(--text-2);
+}
+.segmented button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.heat-toolbar .heat-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -575,6 +575,9 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
       accel,
       hr: r.hr,
       load,
+      hasVideo: true,
+      hasSensor: true,
+      hasHr: true,
     };
   }
 
@@ -584,6 +587,7 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
     seed,
     date: date.toISOString(),
     venue: 'Estádio Municipal (simulado)',
+    kind: 'simulated',
     modality,
     length: L,
     width: W,
@@ -598,6 +602,8 @@ export function simulateMatch(seed: number, opts: SimulateOptions = {}): Match {
     ballX,
     ballY,
     possession: possessionArr,
+    possessionKnown: true,
+    sources: { video: true, sensor: true },
     events,
   };
 }

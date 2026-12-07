@@ -17,6 +17,8 @@ export function SourcesView() {
   const c = chartProps(theme);
   const [start, setStart] = useState(() => findInterestingWindow());
   const color: Record<DataSource, string> = { video: theme.series[0], sensor: theme.series[1], fusion: theme.series[2] };
+  // a "referência" (posição verdadeira) só existe na simulação
+  const hasRef = match.kind === 'simulated';
 
   function findInterestingWindow() {
     // começa numa janela que tenha oclusão de vídeo, para o efeito aparecer
@@ -34,14 +36,14 @@ export function SourcesView() {
     for (let t = start; t < Math.min(match.duration, start + WINDOW); t++) {
       out.push({
         t,
-        ref: +(tr.trueSpeed[t] * 3.6).toFixed(1),
+        ref: hasRef ? +(tr.trueSpeed[t] * 3.6).toFixed(1) : null,
         video: v.observed[t] ? +(v.speed[t] * 3.6).toFixed(1) : null,
         sensor: +(s.speed[t] * 3.6).toFixed(1),
         fusion: +(f.speed[t] * 3.6).toFixed(1),
       });
     }
     return out;
-  }, [match, player.id, start]);
+  }, [match, player.id, start, hasRef]);
 
   const gaps = useMemo(() => {
     const res: [number, number][] = [];
@@ -102,7 +104,11 @@ export function SourcesView() {
 
       <Card
         title={`Velocidade de ${player.name} — janela de 3 minutos`}
-        subtitle="Faixas sombreadas = vídeo perdeu o atleta. A linha tracejada é a referência simulada (o valor real)."
+        subtitle={
+          hasRef
+            ? 'Faixas sombreadas = vídeo perdeu o atleta. A linha tracejada é a referência simulada (o valor real).'
+            : 'Faixas sombreadas = vídeo perdeu o atleta. Partida real: não existe "valor verdadeiro" para comparar, só as fontes.'
+        }
       >
         <div className="window-control">
           <span className="mono">{formatClock(start)}</span>
@@ -130,7 +136,7 @@ export function SourcesView() {
               labelFormatter={(v) => formatClock(Number(v))}
               formatter={(v, n) => [v === null ? 'sem imagem' : `${v} km/h`, n === 'ref' ? 'Referência' : SOURCE_LABEL[n as DataSource]]}
             />
-            <Line dataKey="ref" stroke={theme.text2} strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+            {hasRef && <Line dataKey="ref" stroke={theme.text2} strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />}
             <Line dataKey="video" stroke={color.video} strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
             <Line dataKey="sensor" stroke={color.sensor} strokeWidth={2} dot={false} isAnimationActive={false} />
             <Line dataKey="fusion" stroke={color.fusion} strokeWidth={2} dot={false} isAnimationActive={false} />
@@ -141,7 +147,7 @@ export function SourcesView() {
             { label: 'Vídeo', color: color.video },
             { label: 'Sensor', color: color.sensor },
             { label: 'Fusão', color: color.fusion },
-            { label: 'Referência (simulação)', color: theme.text2, dashed: true },
+            ...(hasRef ? [{ label: 'Referência (simulação)', color: theme.text2, dashed: true }] : []),
           ]}
         />
       </Card>
@@ -152,7 +158,7 @@ export function SourcesView() {
             <tr>
               <th>Fonte</th>
               <th className="num">Distância</th>
-              <th className="num">Erro vs. referência</th>
+              {hasRef && <th className="num">Erro vs. referência</th>}
               <th className="num">Vel. máx</th>
               <th className="num">Sprints</th>
               <th className="num">Acelerações</th>
@@ -169,7 +175,7 @@ export function SourcesView() {
                     <span className="swatch" style={{ background: color[src] }} /> {SOURCE_LABEL[src]}
                   </td>
                   <td className="num">{fmt.km(m.distance)}</td>
-                  <td className="num">{err >= 0 ? '+' : '−'}{fmt.dec(Math.abs(err) * 100)}%</td>
+                  {hasRef && <td className="num">{err >= 0 ? '+' : '−'}{fmt.dec(Math.abs(err) * 100)}%</td>}
                   <td className="num">{fmt.dec(m.maxSpeedKmh)} km/h</td>
                   <td className="num">{m.sprints}</td>
                   <td className="num">{m.accels}</td>
@@ -181,7 +187,7 @@ export function SourcesView() {
           </tbody>
         </table>
         <p className="muted small">
-          Referência: {fmt.km(truth)}. Eventos técnicos (passes, finalizações) sempre vêm do vídeo; com "Sensor" eles só
+          {hasRef ? `Referência: ${fmt.km(truth)}. ` : ''}Eventos técnicos (passes, finalizações) sempre vêm do vídeo; com "Sensor" eles só
           aparecem porque, na prática, o relatório cruza as duas bases.
         </p>
       </Card>

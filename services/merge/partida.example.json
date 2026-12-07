@@ -1,0 +1,36 @@
+{
+  "_comment": "Configuração de UMA partida para build_match.py. Copie, preencha e rode. Campos com _ são comentários.",
+  "date": "2026-12-06",
+  "venue": "Arena do Bairro",
+  "modality": "campo",
+  "_medidas": "medidas reais do campo/quadra em metros (opcional; padrão da modalidade: campo 105x68, society 50x30, futsal 40x20)",
+  "length": 105,
+  "width": 68,
+  "_tempo": "half_time = segundo do jogo em que começa o 2º tempo (contado sem o intervalo). Opcional: padrão = metade",
+  "half_time": 2700,
+  "_lado": "para que lado a CASA atacou no 1º tempo, olhando a imagem da câmera: right (direita) ou left (esquerda)",
+  "home_attacks_first_half": "right",
+  "teams": {
+    "home": { "name": "Esporte Clube Exemplo", "short": "ECE" },
+    "away": { "name": "Adversário FC", "short": "ADV" }
+  },
+  "_players": "id no formato casa/visitante + número (home-10, away-9). O id do sensor precisa ser o mesmo usado em ingest.py --player",
+  "players": [
+    { "id": "home-1", "name": "Lucas Prado", "number": 1, "team": "home", "role": "GOL", "hr_max": 192, "hr_rest": 55 },
+    { "id": "home-10", "name": "Rafael Nunes", "number": 10, "team": "home", "role": "MEI", "hr_max": 198, "hr_rest": 52 },
+    { "id": "home-9", "name": "Diego Matos", "number": 9, "team": "home", "role": "ATA" },
+    { "id": "away-9", "name": "Atacante adversário", "number": 9, "team": "away", "role": "ATA" }
+  ],
+  "video": {
+    "_assign": "track_id do vídeo -> atleta. Preencha com o relatório de pendentes. Use \"ignorar\" para árbitro, gandula etc.",
+    "assign": {
+      "12": "away-9",
+      "57": "away-9",
+      "3": "ignorar"
+    },
+    "_team_cluster": "opcional: cor de uniforme detectada pelo vídeo (0 ou 1) -> time. Sem isso, é deduzido pelos sensores",
+    "team_cluster": { "0": "home", "1": "away" }
+  },
+  "_sensor_offsets": "opcional: segundos a somar no relógio de um colete (ou use --auto-sync)",
+  "sensor_offsets": { "home-9": 2 }
+}

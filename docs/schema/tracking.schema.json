@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Tracking de uma fonte (vídeo ou sensor)",
-  "description": "Contrato entre services/* e apps/web. Coordenadas em metros: x ∈ [0,105], y ∈ [0,68], origem no canto superior esquerdo; t em segundos desde o apito inicial.",
+  "description": "Contrato entre services/* e apps/web. Coordenadas em metros (x ao longo do comprimento, y na largura — 105×68 no campo, menor em society/futsal), origem no canto superior esquerdo da imagem da câmera; t em segundos desde o apito inicial. Vídeo + sensores viram o arquivo de partida (partida.schema.json) em services/merge.",
   "type": "object",
   "required": ["source", "sample_hz"],
   "properties": {

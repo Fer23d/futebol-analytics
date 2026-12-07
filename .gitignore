@@ -9,5 +9,6 @@ __pycache__/
 .venv/
 # vídeos e exports de sensores nunca vão para o git (LGPD / tamanho)
 data/raw/
+tmp/
 *.mp4
 *.mov

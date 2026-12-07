@@ -86,11 +86,17 @@ export interface PlayerTrack {
   hr: Float32Array;
   /** carga mecânica por segundo (unidades arbitrárias, estilo "Player Load") */
   load: Float32Array;
+  /** o atleta foi visto pelo vídeo / usou colete / tem FC — em partida real nem sempre */
+  hasVideo: boolean;
+  hasSensor: boolean;
+  hasHr: boolean;
 }
 
 export interface Match {
   id: string;
   seed: number;
+  /** simulada (tem a posição de referência) ou importada de vídeo/sensores reais */
+  kind: 'simulated' | 'imported';
   modality: Modality;
   /** dimensões do campo/quadra (m) */
   length: number;
@@ -106,6 +112,10 @@ export interface Match {
   ballY: Float32Array;
   /** time com a bola a cada segundo: 0 = casa, 1 = visitante */
   possession: Uint8Array;
+  /** `possession` é confiável? (em partida real só se veio no arquivo ou pela bola) */
+  possessionKnown: boolean;
+  /** fontes presentes na partida */
+  sources: { video: boolean; sensor: boolean };
   events: MatchEvent[];
 }
 

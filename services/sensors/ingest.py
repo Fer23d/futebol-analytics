@@ -58,7 +58,9 @@ def load_stadium(path: Path):
     lon = np.array([data["corners"][k]["lon"] for k in names])
     lat0, lon0 = float(lat.mean()), float(lon.mean())
     local = latlon_to_local(lat, lon, lat0, lon0)
-    pitch = np.array([PITCH_CORNERS_M[k] for k in names])
+    # campo/quadra com outras medidas (society, futsal): "length"/"width" em metros no JSON
+    L, W = float(data.get("length", 105.0)), float(data.get("width", 68.0))
+    pitch = np.array([PITCH_CORNERS_M[k] for k in names]) * np.array([L / 105.0, W / 68.0])
     return fit_affine(local, pitch), lat0, lon0
 
 

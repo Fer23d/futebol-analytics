@@ -12,13 +12,13 @@
 ## Fase 1: primeiro jogo real
 - [ ] Gravar uma partida com câmera fixa e alta (que mostre o campo inteiro)
 - [ ] Rodar `services/vision` e ajustar a calibração
-- [ ] Tela de **identificação**: clicar num track e atribuir o atleta
-- [ ] Importar `tracking.json` no dashboard (no lugar do simulador)
+- [ ] Tela de **identificação** no site: clicar num track e atribuir o atleta (hoje: `video.assign` na configuração)
+- [x] Importar partida real (vídeo + sensores) no dashboard — `services/merge` + botão 📂 Partida
 - [ ] Marcação semiautomática de eventos (passe, chute, desarme) na linha do tempo
 
 ## Fase 2: sensores
 - [ ] Integrar com um fornecedor de colete ou com cintas cardíacas Bluetooth
-- [ ] Rotular os tracks do vídeo automaticamente pela correlação com o colete
+- [x] Rotular os tracks do vídeo automaticamente pela correlação com o colete
 - [ ] Histórico de carga semanal (ACWR) e alertas de risco de lesão
 
 ## Fase 3: produto

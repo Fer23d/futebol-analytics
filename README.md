@@ -30,6 +30,15 @@ npm run build
 
 Filtros globais: **período** (jogo todo, 1º tempo, 2º tempo, últimos 15') e **fonte de dados** (vídeo, sensor ou fusão). O botão **Nova partida** gera outro jogo, e há tema claro e escuro.
 
+### Partida real
+
+Em **📂 Partida → Importar arquivo de partida** o site abre um jogo de verdade no lugar da simulação: grave o jogo
+com câmera fixa, rode o vídeo (`services/vision`) e os coletes (`services/sensors`) e junte tudo com
+`services/merge/build_match.py`. Funciona só com vídeo, só com sensores ou com os dois. Passo a passo em
+[services/merge/README.md](services/merge/README.md); formato do arquivo em
+[docs/schema/partida.schema.json](docs/schema/partida.schema.json). O mesmo menu baixa a partida aberta nesse
+formato, para servir de modelo.
+
 ## Estrutura
 
 ```
@@ -39,6 +48,7 @@ apps/web/            dashboard (React + TypeScript + Vite + Recharts)
   src/views/         uma tela por aba
 services/vision/     vídeo → posições em metros (YOLO + ByteTrack + homografia)
 services/sensors/    CSV dos coletes → posições em metros + sincronização com o vídeo
+services/merge/      vídeo + sensores → arquivo de partida que o site importa (📂 Partida)
 docs/                arquitetura, sensores, roadmap, schema JSON
 ```
 

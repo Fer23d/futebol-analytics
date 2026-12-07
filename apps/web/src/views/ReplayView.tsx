@@ -142,7 +142,7 @@ export function ReplayView() {
                 </g>
               );
             })}
-            <circle cx={lerp(match.ballX, t)} cy={lerp(match.ballY, t)} r={0.7 * z} fill="var(--text)" stroke="var(--pitch-bg)" strokeWidth={0.2 * z} />
+            {Number.isFinite(lerp(match.ballX, t)) && <circle cx={lerp(match.ballX, t)} cy={lerp(match.ballY, t)} r={0.7 * z} fill="var(--text)" stroke="var(--pitch-bg)" strokeWidth={0.2 * z} />}
           </Field>
         </div>
         <div className="timeline">

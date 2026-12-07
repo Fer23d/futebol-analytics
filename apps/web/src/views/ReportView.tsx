@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Heatmap } from '../components/PitchMaps';
 import { Card, FilterBar } from '../components/ui';
 import { ROLE_LABEL, SOURCE_LABEL } from '../domain/types';
-import { HR_ZONES, computeMetrics, fmt } from '../data/metrics';
+import { HR_ZONES, computeMetrics, fmt, formatMatchDate } from '../data/metrics';
 import { RADAR_AXES, percentile, roleAverage, useAllMetrics } from '../data/useMetrics';
 import { PERIOD_LABEL, useApp } from '../state';
 import { teamColor, useViz } from '../theme/theme';
@@ -48,7 +48,7 @@ export function ReportView() {
             <h2>{player.name}</h2>
             <p className="muted">
               {ROLE_LABEL[player.role]} · {match.teams[player.team].name} — {match.teams.home.short} × {match.teams.away.short},{' '}
-              {new Date(match.date).toLocaleDateString('pt-BR')} · {PERIOD_LABEL[period]} · dados: {SOURCE_LABEL[source]}
+              {formatMatchDate(match.date)} · {PERIOD_LABEL[period]} · dados: {SOURCE_LABEL[source]}
             </p>
           </div>
           <button className="btn primary no-print" onClick={() => window.print()}>

@@ -73,7 +73,7 @@ def torso_color(frame: np.ndarray, box: np.ndarray) -> np.ndarray:
     return lab.reshape(-1, 3).mean(axis=0)
 
 
-def run(video: Path, calib: Path, out: Path, model_path: str, sample_hz: float) -> None:
+def run(video: Path, calib: Path, out: Path, model_path: str, sample_hz: float, length: float = PITCH_L, width: float = PITCH_W) -> None:
     model = YOLO(model_path)
     tracker = sv.ByteTrack()
     h = Calibration.load(calib).homography()
@@ -99,7 +99,7 @@ def run(video: Path, calib: Path, out: Path, model_path: str, sample_hz: float) 
         # ponto de contato com o chão = centro da base do bounding box
         feet = people.get_anchors_coordinates(sv.Position.BOTTOM_CENTER)
         for tid, xy, box in zip(people.tracker_id, to_pitch(h, feet), people.xyxy):
-            if 0 <= xy[0] <= PITCH_L and 0 <= xy[1] <= PITCH_W:
+            if 0 <= xy[0] <= length and 0 <= xy[1] <= width:
                 positions[int(tid)][second] = (float(xy[0]), float(xy[1]))
                 if len(colors[int(tid)]) < 30:
                     colors[int(tid)].append(torso_color(frame, box))
@@ -138,5 +138,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", type=Path, default=Path("tracking.json"))
     ap.add_argument("--model", default="yolo11m.pt", help="pesos YOLO (ideal: modelo treinado em futebol)")
     ap.add_argument("--hz", type=float, default=1.0, help="taxa de amostragem da saída")
+    ap.add_argument("--length", type=float, default=PITCH_L, help="comprimento do campo/quadra (m) — society ~50, futsal ~40")
+    ap.add_argument("--width", type=float, default=PITCH_W, help="largura do campo/quadra (m) — society ~30, futsal ~20")
     args = ap.parse_args()
-    run(args.video, args.calib, args.out, args.model, args.hz)
+    run(args.video, args.calib, args.out, args.model, args.hz, args.length, args.width)

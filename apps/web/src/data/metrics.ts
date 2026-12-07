@@ -490,3 +490,9 @@ export const fmt = {
   pct: (v: number) => `${Math.round(v * 100)}%`,
   dec: (v: number, d = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }),
 };
+
+/** Data da partida em pt-BR. Só "AAAA-MM-DD" é tratada como data local (sem pular para o dia anterior). */
+export function formatMatchDate(date: string): string {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`) : new Date(date);
+  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('pt-BR');
+}

@@ -88,14 +88,22 @@ function videoSeries(tr: PlayerTrack): SourceSeries {
 
 function sensorSeries(tr: PlayerTrack): SourceSeries {
   const n = tr.gpsX.length;
-  return {
-    x: tr.gpsX,
-    y: tr.gpsY,
-    speed: tr.gpsSpeed,
-    accel: tr.accel,
-    observed: new Uint8Array(n).fill(1),
-    physio: true,
-  };
+  const observed = new Uint8Array(n);
+  let complete = true;
+  for (let i = 0; i < n; i++) {
+    observed[i] = Number.isNaN(tr.gpsX[i]) ? 0 : 1;
+    if (!observed[i]) complete = false;
+  }
+  if (complete) {
+    return { x: tr.gpsX, y: tr.gpsY, speed: tr.gpsSpeed, accel: tr.accel, observed, physio: tr.hasHr };
+  }
+  // partida real: colete desligado/sem sinal em parte do jogo
+  const x = interpolateGaps(tr.gpsX, observed);
+  const y = interpolateGaps(tr.gpsY, observed);
+  const derived = speedFromPositions(x, y);
+  const speed = new Float32Array(n);
+  for (let i = 0; i < n; i++) speed[i] = observed[i] && Number.isFinite(tr.gpsSpeed[i]) ? tr.gpsSpeed[i] : derived[i];
+  return { x, y, speed, accel: tr.accel, observed, physio: tr.hasHr };
 }
 
 function fusionSeries(tr: PlayerTrack, video: SourceSeries, sensor: SourceSeries): SourceSeries {
@@ -106,17 +114,21 @@ function fusionSeries(tr: PlayerTrack, video: SourceSeries, sensor: SourceSeries
   const wv = 1 / VAR_VIDEO;
   const wg = 1 / VAR_GPS;
   for (let i = 0; i < n; i++) {
-    if (video.observed[i]) {
+    if (video.observed[i] && !sensor.observed[i]) {
+      x[i] = video.x[i];
+      y[i] = video.y[i];
+      speed[i] = video.speed[i];
+    } else if (video.observed[i]) {
       x[i] = (tr.videoX[i] * wv + tr.gpsX[i] * wg) / (wv + wg);
       y[i] = (tr.videoY[i] * wv + tr.gpsY[i] * wg) / (wv + wg);
       speed[i] = 0.25 * video.speed[i] + 0.75 * sensor.speed[i];
     } else {
-      x[i] = tr.gpsX[i];
-      y[i] = tr.gpsY[i];
+      x[i] = sensor.x[i];
+      y[i] = sensor.y[i];
       speed[i] = sensor.speed[i];
     }
   }
-  return { x, y, speed, accel: sensor.accel, observed: new Uint8Array(n).fill(1), physio: true };
+  return { x, y, speed, accel: sensor.accel, observed: new Uint8Array(n).fill(1), physio: sensor.physio };
 }
 
 const cache = new WeakMap<Match, Map<string, SourceSeries>>();
@@ -132,7 +144,10 @@ export function getSeries(match: Match, playerId: string, source: DataSource): S
   if (hit) return hit;
   const tr = match.tracks[playerId];
   let s: SourceSeries;
-  if (source === 'video') s = videoSeries(tr);
+  // em partida real o atleta pode ter só uma das fontes: a outra cai na disponível
+  const eff: DataSource = !tr.hasVideo && tr.hasSensor ? 'sensor' : !tr.hasSensor && tr.hasVideo ? 'video' : source;
+  if (eff !== source) s = getSeries(match, playerId, eff);
+  else if (source === 'video') s = videoSeries(tr);
   else if (source === 'sensor') s = sensorSeries(tr);
   else s = fusionSeries(tr, getSeries(match, playerId, 'video'), getSeries(match, playerId, 'sensor'));
   m.set(key, s);
