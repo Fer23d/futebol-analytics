@@ -80,6 +80,9 @@ export function MatchMenu({
               Fechar partida importada e voltar à simulação
             </button>
           )}
+          <a className="btn block" href="#identificar" onClick={() => setOpen(false)} title="Para as trajetórias do vídeo que o script não reconheceu">
+            Identificar atletas do vídeo
+          </a>
           <hr />
           <button className="btn block" onClick={downloadTemplate} title="O mesmo formato que o site importa">
             Baixar a partida aberta neste formato (modelo)

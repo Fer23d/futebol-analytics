@@ -10,6 +10,7 @@ import { useTeamStore } from './data/teamStore';
 import { AppContext, periodRange, type PeriodKey } from './state';
 import { THEMES, ThemeContext, type ThemeMode } from './theme/theme';
 import { CompareView } from './views/CompareView';
+import { IdentifyView } from './views/IdentifyView';
 import { PlayerView } from './views/PlayerView';
 import { ReplayView } from './views/ReplayView';
 import { ReportView } from './views/ReportView';
@@ -19,14 +20,16 @@ import { TeamSetupView } from './views/TeamSetupView';
 import { TeamView } from './views/TeamView';
 
 const TABS = [
-  { id: 'time', label: 'Time', view: TeamSetupView },
-  { id: 'elenco', label: 'Elenco', view: RosterView },
-  { id: 'partida', label: 'Partida', view: ReplayView },
-  { id: 'jogador', label: 'Jogador', view: PlayerView },
-  { id: 'comparar', label: 'Comparar', view: CompareView },
-  { id: 'equipe', label: 'Equipe', view: TeamView },
-  { id: 'fontes', label: 'Vídeo × Sensor', view: SourcesView },
-  { id: 'relatorio', label: 'Relatório', view: ReportView },
+  { id: 'time', label: 'Time', view: TeamSetupView, hidden: false },
+  { id: 'elenco', label: 'Elenco', view: RosterView, hidden: false },
+  { id: 'partida', label: 'Partida', view: ReplayView, hidden: false },
+  { id: 'jogador', label: 'Jogador', view: PlayerView, hidden: false },
+  { id: 'comparar', label: 'Comparar', view: CompareView, hidden: false },
+  { id: 'equipe', label: 'Equipe', view: TeamView, hidden: false },
+  { id: 'fontes', label: 'Vídeo × Sensor', view: SourcesView, hidden: false },
+  { id: 'relatorio', label: 'Relatório', view: ReportView, hidden: false },
+  // aberta pelo menu "📂 Partida"; só aparece na barra enquanto está aberta
+  { id: 'identificar', label: 'Identificar atletas', view: IdentifyView, hidden: true },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -145,7 +148,7 @@ export function App() {
               </div>
             </div>
             <nav className="tabs">
-              {TABS.map((t) => (
+              {TABS.filter((t) => !t.hidden || t.id === tab).map((t) => (
                 <a key={t.id} href={`#${t.id}`} className={t.id === tab ? 'active' : ''}>
                   {t.label}
                 </a>

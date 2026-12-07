@@ -103,6 +103,14 @@ class BuildMatchTest(unittest.TestCase):
         self.assertAlmostEqual(p["video"]["y"][t2], round(W - y_raw[t2], 2), places=1)
         self.assertAlmostEqual(out["ball"]["x"][t2], L - 50.0, places=1)
 
+    def test_atribuicao_manual_nao_bloqueia_o_sensor_no_meio(self):
+        # 1º e 3º pedaços do home-10 marcados à mão: o do meio ainda é reconhecido pelo sensor
+        cfg = dict(self.config, video={"assign": {"100": "home-10", "102": "home-10", "999": "ignorar"}})
+        out, chains, pending, *_ = build(cfg, self.video, self.sensors)
+        meio = [c for c in chains for f in c.fragments if f.track_id == 101]
+        self.assertEqual(meio[0].player_id, "home-10")
+        self.assertTrue(meio[0].how.startswith("sensor"))
+
     def test_sincroniza_relogio_do_sensor(self):
         sensors = [self.sensors[0]]
         # refaz o sensor do home-7 com relógio 4 s atrasado

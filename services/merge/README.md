@@ -71,8 +71,16 @@ O script:
 
 ### 6. Identificar quem falta
 
-Quem não usa colete (adversários, por exemplo) aparece nas pendentes. Abra o vídeo no tempo indicado,
-veja quem é e escreva em `video.assign` da configuração:
+Quem não usa colete (adversários, por exemplo) aparece nas pendentes.
+
+**Pelo site (mais fácil):** **📂 Partida → Identificar atletas do vídeo**. Arraste `tracking.json`,
+`partida.json` e `pendentes.csv`. Para cada trajetória pendente, o site mostra onde ela anda no campo (como
+na imagem da câmera) e o horário do jogo; abra o vídeo nesse horário, veja quem é e clique no atleta. Ele
+sugere primeiro os atletas do time provável e avisa (⚠) quem já está em outra trajetória no mesmo horário.
+Se uma trajetória juntou dois atletas, use **Separar pedaços**. No fim, **Baixar partida.json** e rode o
+passo 5 de novo com ele. O andamento fica guardado no navegador.
+
+**À mão:** abra o vídeo no tempo indicado, veja quem é e escreva em `video.assign` da configuração:
 
 ```json
 "video": { "assign": { "12": "away-9", "57": "away-9", "3": "ignorar" } }

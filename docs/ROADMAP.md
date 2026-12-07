@@ -12,7 +12,7 @@
 ## Fase 1: primeiro jogo real
 - [ ] Gravar uma partida com câmera fixa e alta (que mostre o campo inteiro)
 - [ ] Rodar `services/vision` e ajustar a calibração
-- [ ] Tela de **identificação** no site: clicar num track e atribuir o atleta (hoje: `video.assign` na configuração)
+- [x] Tela de **identificação** no site (📂 Partida → Identificar atletas do vídeo): clicar na trajetória e escolher o atleta; gera o `video.assign`
 - [x] Importar partida real (vídeo + sensores) no dashboard — `services/merge` + botão 📂 Partida
 - [ ] Marcação semiautomática de eventos (passe, chute, desarme) na linha do tempo
 

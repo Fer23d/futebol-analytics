@@ -247,18 +247,21 @@ def build(config: dict, video: dict | None, sensor_files: list[dict], auto_sync:
     for k, v in assign.items():
         if v not in roster and v != "ignorar":
             raise SystemExit(f'video.assign: o track {k} aponta para "{v}", que não está em players')
-    manual: dict[str, Chain] = {}
+    # um item por pedaço: assim o intervalo ocupado do atleta é só onde o pedaço existe (um único
+    # bloco do 1º ao último pedaço impediria o sensor de reconhecer os pedaços do meio)
+    manual: list[Chain] = []
     free: list[Fragment] = []
     for f in frags:
         pid = assign.get(f.track_id)
         if pid == "ignorar":
             continue  # árbitro, gandula, torcedor...
         if pid:
-            c = manual.setdefault(pid, Chain(id=f"manual-{pid}", cluster=f.cluster, player_id=pid, how="manual"))
-            c.fragments.append(f)
+            manual.append(Chain(id=f"manual-{f.track_id}", cluster=f.cluster, fragments=[f], player_id=pid, how="manual"))
         else:
             free.append(f)
-    taken: dict[str, list[Chain]] = {pid: [c] for pid, c in manual.items()}
+    taken: dict[str, list[Chain]] = {}
+    for c in manual:
+        taken.setdefault(c.player_id, []).append(c)
     sensor_xy = {pid: (s["x"], s["y"]) for pid, s in sensors.items()}
     max_dist = min(MATCH_MAX_MEAN_DIST_M, max(2.5, MATCH_MAX_MEAN_DIST_M * L / 105.0))
     # 1) cada pedaço comprido é comparado sozinho com os sensores (mais seguro que costurar antes)
@@ -369,7 +372,7 @@ def build(config: dict, video: dict | None, sensor_files: list[dict], auto_sync:
         out["events"] = config["events"]
 
     pending = [c for c in chains if not c.player_id]
-    return out, chains + list(manual.values()), pending, cluster_side, log
+    return out, chains + manual, pending, cluster_side, log
 
 
 def write_report(path: Path, pending: list[Chain], cluster_side: dict[int, str]) -> None:
